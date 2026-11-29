@@ -39,6 +39,7 @@ for (const name of [
 let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const consoleCSS = require('./console-styles.cjs').consoleStyles(root, html);
 fs.writeFileSync(path.join(out, prefix, 'console.css'), consoleCSS);
+fs.writeFileSync(path.join(out, prefix, 'console-sdk.js'), require('./console-sdk.cjs').consoleSDK());
 const compiled = {};
 const modules = require('./console-modules.cjs').consoleModules(root);
 for (const file of modules) {
@@ -117,7 +118,7 @@ const preloadURLs = modules.preloads.map((file) => '/' + prefix + '/' + file);
 const workspacePreloads = Object.fromEntries(
   Object.entries(modules.workspacePreloads).map(([id, files]) => [id, files.map((file) => '/' + prefix + '/' + file)]),
 );
-const manifest = `<meta name="vertex-workspace-preloads" content='${JSON.stringify(workspacePreloads)}'><meta name="vertex-preloads" content='${JSON.stringify(preloadURLs)}'><meta name="vertex-release" content="${release}"><meta name="vertex-bootstrap" content="/${prefix}/compiled/js/core/bootstrap.js"><meta name="vertex-fragments" content="/${prefix}/partials/"><script type="importmap">${JSON.stringify({ imports })}</script>`;
+const manifest = `<meta name="vertex-sdk" content="/${prefix}/console-sdk.js"><meta name="vertex-workspace-preloads" content='${JSON.stringify(workspacePreloads)}'><meta name="vertex-preloads" content='${JSON.stringify(preloadURLs)}'><meta name="vertex-release" content="${release}"><meta name="vertex-bootstrap" content="/${prefix}/compiled/js/core/bootstrap.js"><meta name="vertex-fragments" content="/${prefix}/partials/"><script type="importmap">${JSON.stringify({ imports })}</script>`;
 html = html
   .replace('</head>', manifest + '</head>')
   .replace(/(src|href)="((?:js|css)\/[^"?]+)(?:\?[^" ]*)?"/g, (_, attr, file) => `${attr}="${prefix}/${file}"`);
