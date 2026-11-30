@@ -211,6 +211,13 @@ async function loadDepartmentUsers() {
  */
 let maintenanceState = null;
 let maintenancePending = false;
+const ambiguousMaintenanceErrors = new Set([
+  'functions/unavailable',
+  'functions/deadline-exceeded',
+  'functions/internal',
+  'functions/unknown',
+  'functions/cancelled',
+]);
 function updateMaintenanceUI(isEnabled = maintenanceState) {
   maintenanceState = isEnabled;
   const button = dom.maintenanceActionBtn;
@@ -260,13 +267,18 @@ function updateMaintenanceUI(isEnabled = maintenanceState) {
   }
 }
 
+async function readMaintenanceState() {
+  const result = await getServerStatusFn();
+  const state = result?.data?.isUnderMaintenance;
+  return typeof state === 'boolean' ? state : null;
+}
+
 export async function initializeMaintenanceStatus() {
   if (maintenancePending) return;
   maintenancePending = true;
   updateMaintenanceUI();
   try {
-    const result = await getServerStatusFn();
-    maintenanceState = typeof result?.data?.isUnderMaintenance === 'boolean' ? result.data.isUnderMaintenance : null;
+    maintenanceState = await readMaintenanceState();
   } catch {
     maintenanceState = null;
     showToast(() => __('system.status_unavailable'), 'error');
@@ -295,17 +307,30 @@ async function handleMaintenanceToggle() {
   updateMaintenanceUI();
   setButtonLoading(button, true);
 
+  let failure;
   try {
     await setServerStatusFn({ maintenanceEnabled: next });
     maintenanceState = next;
-    showToast(() => __('system.maint_updated'), 'success');
   } catch (err) {
-    // Hata durumunda durum bozulmaz; kullanıcıya gerçek hata bildirilir
-    showToast(() => userErrorMessage(err), 'error');
+    failure = err;
+    if (ambiguousMaintenanceErrors.has(err.code)) {
+      // A dropped response can hide a successful write. Check before allowing another toggle.
+      try {
+        maintenanceState = await readMaintenanceState();
+      } catch {
+        maintenanceState = null;
+      }
+      if (maintenanceState === next) failure = undefined;
+    }
   } finally {
     maintenancePending = false;
     setButtonLoading(button, false);
     updateMaintenanceUI();
+  }
+  if (failure) {
+    showToast(() => userErrorMessage(failure), 'error');
+  } else {
+    showToast(() => __('system.maint_updated'), 'success');
   }
 }
 
