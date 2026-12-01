@@ -68,6 +68,14 @@ export function userErrorMessage(error, context = '') {
     .replace('functions/', '')
     .replace('auth/', '');
   const reason = error?.details?.reason;
+  const membershipMessages = {
+    'Guardian approval is required before activating this applicant.': 'contributors.activation_guardian',
+    'Applicants must have reached their 14th birthday.': 'contributors.activation_age',
+    'Birth date needs review.': 'contributors.activation_birth',
+    'Membership changed. Refresh this application.': 'contributors.activation_stale',
+  };
+  if (code === 'failed-precondition' && Object.hasOwn(membershipMessages, error.message))
+    return __(membershipMessages[error.message]);
   const subscriptionReasons = {
     'subscription-account-missing': 'subs.account_missing',
     'subscription-profile-missing': 'subs.profile_missing',

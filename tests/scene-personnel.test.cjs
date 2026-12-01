@@ -16,12 +16,13 @@ function fixture({ core = true, wait } = {}) {
         return { data: { users: [user], indexReady: true, nextCursor: null } };
       },
     },
+    'js/core/deployment-capabilities.js': { deploymentCapabilities: { consolePersonnelWrites: true } },
     'js/modules/roles.js': { isPanelAdmin: () => core },
     'js/modules/personnelRole.js': { mountPersonnelRole: async (host, args) => mounts.push(args) },
-    'js/modules/shell.js': { openDrawer: () => h.document.createElement('div') },
+    'js/modules/shell.js': { closeDrawer: () => {}, confirmDialog: async () => true, openDrawer: () => h.document.createElement('div') },
     'js/utils/loading.js': { beginPanelLoading: () => () => {} },
     'js/ui/states.js': { showLoadError: () => {} },
-    'js/utils/ui.js': { __: (x) => x, escapeHTML: (x) => String(x), userErrorMessage: (e) => e.message },
+    'js/utils/ui.js': { showToast: () => {}, __: (x) => x, escapeHTML: (x) => String(x), userErrorMessage: (e) => e.message },
   });
   return { ...h, auth, calls, mounts, core: (v) => (core = v) };
 }
@@ -32,7 +33,7 @@ test('scene lists active moderators and edits the canonical personnel account', 
     await m.loadScenePersonnel();
     assert.equal(h.calls[0].name, 'listConsoleUsers');
     assert.equal(h.calls[0].data.role, 'moderator');
-    assert.equal(h.calls[0].data.membership, 'active');
+    assert.equal(h.calls[0].data.membership, undefined);
     h.document.querySelector('button').click();
     assert.equal(h.mounts[0].user.uid, 'member');
     h.document.querySelector('input').value = 'new@example.com';

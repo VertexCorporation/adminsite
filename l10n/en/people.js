@@ -3,7 +3,13 @@ export default {
   'team.moderators_hint':
     'View current moderators or find a member by email. Role changes automatically appear in the public personnel and moderator lists.',
   'team.personnel_search': 'Member’s full email address or UID',
-  'team.personnel_empty': 'No active moderators found. Search for a member by email.',
+  'team.remove_moderator': 'Remove moderator role',
+  'team.remove_confirm': 'Remove the moderator role from this account?',
+  'team.personnel_empty': 'No moderators found. Search by email to manage a member.',
+  'contributors.activation_guardian': 'Guardian approval is required before this applicant can join Vertex.',
+  'contributors.activation_age': 'Applicants must be at least 14 to join Vertex.',
+  'contributors.activation_birth': 'Review the birth date in the application before activating membership.',
+  'contributors.activation_stale': 'Membership has changed. Refresh the applicant list and try again.',
 
   'customer.activationLanguage': 'Language',
   'customer.activationTitle': 'Your Cortex account is ready.',

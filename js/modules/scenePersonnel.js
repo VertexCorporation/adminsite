@@ -1,10 +1,11 @@
 import { auth, consolePeopleCall } from '../core/firebase.js';
+import { deploymentCapabilities } from '../core/deployment-capabilities.js';
 import { isPanelAdmin } from './roles.js';
 import { mountPersonnelRole } from './personnelRole.js';
-import { openDrawer } from './shell.js';
+import { openDrawer, closeDrawer, confirmDialog } from './shell.js';
 import { beginPanelLoading } from '../utils/loading.js';
 import { showLoadError } from '../ui/states.js';
-import { __, escapeHTML as esc, userErrorMessage } from '../utils/ui.js';
+import { __, escapeHTML as esc, userErrorMessage, showToast } from '../utils/ui.js';
 
 let epoch = 0;
 let initialized = false;
@@ -39,11 +40,11 @@ export async function loadScenePersonnel() {
     do {
       const { data } = await consolePeopleCall(
         'listConsoleUsers',
-        search ? { search } : { role: 'moderator', membership: 'active', cursor, pageSize: 100 },
+        search ? { search } : { role: 'moderator', cursor, pageSize: 100 },
       );
       if (!current()) return;
       if (!Array.isArray(data.users) || data.indexReady === false) throw new Error('Directory unavailable');
-      users.push(...data.users);
+      users.push(...data.users.filter((user) => search || user.role === 'moderator'));
       cursor = search ? null : data.nextCursor;
       if (cursor && (cursors.has(cursor) || cursors.size >= 100)) throw new Error('Invalid cursor');
       if (cursor) cursors.add(cursor);
@@ -61,7 +62,47 @@ export async function loadScenePersonnel() {
         if (!current()) return;
         const user = users[Number(button.dataset.personnelIndex)];
         const host = openDrawer({ title: user.name || user.displayName || user.email || __('people.details') });
-        void mountPersonnelRole(host, { user, prefix: 'scene' });
+        const editor = document.createElement('div');
+        host.append(editor);
+        void mountPersonnelRole(editor, { user, prefix: 'scene', onSaved: closeDrawer });
+        if (user.role === 'moderator' && deploymentCapabilities.consolePersonnelWrites) {
+          const remove = document.createElement('button');
+          remove.type = 'button';
+          remove.className = 'chrome-btn-outline mt-4';
+          remove.textContent = __('team.remove_moderator');
+          host.append(remove);
+          remove.onclick = async () => {
+            if (remove.disabled || !current()) return;
+            remove.disabled = true;
+            try {
+              if (
+                !(await confirmDialog(() => ({
+                  title: __('team.remove_moderator'),
+                  body: __('team.remove_confirm'),
+                  danger: true,
+                  rows: [{ label: __('people.email'), value: esc(user.email || user.uid) }],
+                }))) ||
+                !current() ||
+                !host.isConnected
+              )
+                return;
+              const { data } = await consolePeopleCall('updateConsolePersonnel', {
+                uid: user.uid,
+                expectedVersion: user.authzVersion || 0,
+                removeModerator: true,
+              });
+              if (!Number.isSafeInteger(data?.authzVersion)) throw new Error('Unconfirmed role removal');
+              if (!host.isConnected || auth.currentUser?.uid !== actor) return;
+              closeDrawer();
+              showToast(() => __('catalog.role_saved'), 'success');
+              document.dispatchEvent(new CustomEvent('vertex:personnel-changed'));
+            } catch (error) {
+              if (host.isConnected && current()) showToast(() => userErrorMessage(error), 'error');
+            } finally {
+              remove.disabled = false;
+            }
+          };
+        }
       };
     });
   } catch (error) {

@@ -465,6 +465,14 @@ export function createContributorSurfaces({
       membershipPending.has(person.id)
     )
       return;
+    if (person.isVertex !== true && person.activationBlocker) {
+      showToast(
+        () => userErrorMessage({ code: 'functions/failed-precondition', message: person.activationBlocker }),
+        'error',
+      );
+      await fetchContributorsData();
+      return;
+    }
     membershipPending.add(person.id);
     setButtonLoading(button, true);
     try {
