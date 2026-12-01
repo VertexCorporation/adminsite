@@ -78,7 +78,7 @@ export async function loadScenePersonnel() {
               if (
                 !(await confirmDialog(() => ({
                   title: __('team.remove_moderator'),
-                  body: __('team.remove_confirm'),
+                  body: __('team.remove_moderator_confirm'),
                   danger: true,
                   rows: [{ label: __('people.email'), value: esc(user.email || user.uid) }],
                 }))) ||

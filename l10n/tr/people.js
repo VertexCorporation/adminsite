@@ -4,7 +4,7 @@ export default {
     'Güncel moderatörleri görüntüleyin veya bir üyeyi e-posta adresiyle bulun. Rol değişiklikleri sitedeki ekip ve moderatör listelerine otomatik yansır.',
   'team.personnel_search': 'Üyenin tam e-posta adresi veya UID',
   'team.remove_moderator': 'Moderatör görevini kaldır',
-  'team.remove_confirm': 'Bu hesabın moderatör görevi kaldırılsın mı?',
+  'team.remove_moderator_confirm': 'Bu hesabın moderatör görevi kaldırılsın mı?',
   'team.personnel_empty': 'Moderatör bulunamadı. Bir üyeyi e-posta adresiyle arayabilirsiniz.',
   'contributors.activation_guardian': 'Bu adayı Vertex’e eklemek için veli onayı gerekiyor.',
   'contributors.activation_age': 'Vertex üyeliği için adayın 14 yaşını doldurmuş olması gerekiyor.',
