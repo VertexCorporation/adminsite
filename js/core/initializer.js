@@ -106,14 +106,19 @@ void configuration.catch(() => {});
 try {
   if (['localhost', '127.0.0.1'].includes(location.hostname)) self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
   startupStage = 'sdk-core';
-  await loadScript('https://www.gstatic.com/firebasejs/11.0.0/firebase-app-compat.js');
-  if (typeof firebase === 'undefined') throw new Error('Firebase core SDK unavailable');
-  startupStage = 'sdk-services';
-  await Promise.all(
-    ['auth', 'functions', 'app-check'].map((service) =>
-      loadScript(`https://www.gstatic.com/firebasejs/11.0.0/firebase-${service}-compat.js`),
-    ),
-  );
+  const bundledSDK = document.querySelector('meta[name="vertex-sdk"]')?.content;
+  if (bundledSDK) {
+    await loadScript(bundledSDK);
+  } else {
+    await loadScript('https://www.gstatic.com/firebasejs/11.0.0/firebase-app-compat.js');
+    if (typeof firebase === 'undefined') throw new Error('Firebase core SDK unavailable');
+    startupStage = 'sdk-services';
+    await Promise.all(
+      ['auth', 'functions', 'app-check'].map((service) =>
+        loadScript(`https://www.gstatic.com/firebasejs/11.0.0/firebase-${service}-compat.js`),
+      ),
+    );
+  }
   startupStage = 'configuration';
   const config = await configuration;
   if (typeof firebase.functions !== 'function') throw new Error('Firebase Functions SDK unavailable');
