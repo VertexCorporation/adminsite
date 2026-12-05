@@ -199,7 +199,10 @@ async function handleAssignSubmit(e) {
     await loadSubscriptions();
   } catch (error) {
     console.error('[CLIENT] Error assigning subscription:', error);
-    showToast(() => userErrorMessage(error), 'error');
+    const unconfirmed = ['functions/internal', 'functions/unavailable', 'functions/deadline-exceeded'].includes(
+      error?.code,
+    );
+    showToast(() => (unconfirmed ? __('subs.assign_unconfirmed') : userErrorMessage(error)), 'error');
   } finally {
     setButtonLoading(btn, false);
   }

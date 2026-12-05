@@ -452,6 +452,8 @@ export default {
   'subs.duration_hint': 'Abonelik anında başlar; en fazla 1 yıl ileri tarih ayarlanabilir.',
   'subs.assign_btn': 'Aboneliği Tanımla',
   'subs.assigning': 'ATANIYOR',
+  'subs.assign_unconfirmed':
+    'Atama sonucu doğrulanamadı. Yeniden denemeden önce abonelik listesini yenileyip hesabı kontrol edin.',
   'subs.assign_success': 'Abonelik başarıyla tanımlandı.',
   'subs.expires_past': 'Bitiş zamanı gelecekte bir tarih olmalıdır.',
   'subs.max_one_year': 'Abonelik süresi en fazla 1 yıl olabilir.',

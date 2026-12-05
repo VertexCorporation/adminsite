@@ -450,6 +450,8 @@ export default {
   'subs.duration_hint': 'The subscription starts instantly and can be set at most 1 year ahead.',
   'subs.assign_btn': 'Assign Subscription',
   'subs.assigning': 'ASSIGNING',
+  'subs.assign_unconfirmed':
+    'The assignment could not be confirmed. Refresh the subscription list and check the account before trying again.',
   'subs.assign_success': 'Subscription assigned successfully.',
   'subs.expires_past': 'The end time must be a date in the future.',
   'subs.max_one_year': 'The subscription duration cannot exceed 1 year.',
