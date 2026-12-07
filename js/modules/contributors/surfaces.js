@@ -299,6 +299,27 @@ export function createContributorSurfaces({
       body.append(roleHost);
       void mountPersonnelRole(roleHost, { application: person, prefix: 'application' });
       const footer = body.closest('.vx-drawer').querySelector('.vx-drawer-footer');
+      if (getEffectivePanelLevel('contributors.list') === 'write' &&
+          person.isVertex !== true && ['pending', 'declined', 'expired'].includes(guardianStatus)) {
+        const resend = document.createElement('button');
+        resend.type = 'button';
+        resend.className = 'chrome-btn-outline';
+        resend.textContent = __('contributors.guardian_resend');
+        resend.onclick = async () => {
+          resend.disabled = true;
+          try {
+            await updateContributorApplicationFn({ contributorId: person.id, action: 'resendGuardianInvitation' });
+            showToast(() => __('contributors.guardian_resent'), 'success');
+            closeDrawer();
+            await fetchContributorsData();
+          } catch (error) {
+            showToast(() => userErrorMessage(error), 'error');
+          } finally {
+            resend.disabled = false;
+          }
+        };
+        body.append(resend);
+      }
       if (isPanelAdmin() && person.isVertex === true) {
         const retry = document.createElement('button');
         retry.type = 'button';
