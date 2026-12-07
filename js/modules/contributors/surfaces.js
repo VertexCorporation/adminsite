@@ -299,8 +299,11 @@ export function createContributorSurfaces({
       body.append(roleHost);
       void mountPersonnelRole(roleHost, { application: person, prefix: 'application' });
       const footer = body.closest('.vx-drawer').querySelector('.vx-drawer-footer');
-      if (getEffectivePanelLevel('contributors.list') === 'write' &&
-          person.isVertex !== true && ['pending', 'declined', 'expired'].includes(guardianStatus)) {
+      if (
+        getEffectivePanelLevel('contributors.list') === 'write' &&
+        person.isVertex !== true &&
+        ['pending', 'declined', 'expired'].includes(guardianStatus)
+      ) {
         const resend = document.createElement('button');
         resend.type = 'button';
         resend.className = 'chrome-btn-outline';
