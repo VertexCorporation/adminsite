@@ -383,7 +383,6 @@ function initNavigation() {
   });
   window.addEventListener('popstate', restoreRoute);
   document.addEventListener('vertex:restore-route', restoreRoute);
-  document.addEventListener('vertex:departments', () => setTimeout(restoreRoute, 0));
   nav?.addEventListener('click', (event) => {
     const button = event.target.closest('.dock-btn');
     if (button) {
@@ -489,7 +488,6 @@ function initNavigation() {
     }
   });
   document.addEventListener('vertex:close-navigation', () => closeSidebarDrawer());
-  document.addEventListener('vertex:departments', () => queueMicrotask(refreshNavigation));
   closeSidebarDrawer();
   syncTopbarTitle();
   if (!history.state?.vertexRoute && !new URLSearchParams(location.search).has('panel'))
