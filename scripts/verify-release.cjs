@@ -9,6 +9,11 @@ const root = path.resolve(__dirname, '..'),
 const release = require('./release-hash.cjs').releaseHash(root, files),
   manifest = JSON.parse(fs.readFileSync(path.join(out, 'release.json'), 'utf8'));
 if (manifest.release !== release) throw Error('Release manifest differs from source');
+if (
+  fs.readFileSync(path.join(out, manifest.prefix, 'console-sdk.js'), 'utf8') !==
+  require('./console-sdk.cjs').consoleSDK()
+)
+  throw Error('Stale Firebase SDK bundle');
 const modules = require('./console-modules.cjs').consoleModules(root);
 for (const file of modules) {
   const relative = 'compiled/' + path.relative(path.join(root, 'compiled'), file.path);

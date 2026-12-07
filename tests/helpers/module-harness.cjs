@@ -42,6 +42,12 @@ function harness(html = '<main></main>', stubs = {}) {
       module = new vm.SourceTextModule(fs.readFileSync(path.join(root, file), 'utf8'), {
         context,
         identifier: file,
+        async importModuleDynamically(specifier, referencing) {
+          const dependency = resolve(specifier, referencing);
+          if (dependency.status === 'unlinked') await dependency.link(resolve);
+          if (dependency.status === 'linked') await dependency.evaluate();
+          return dependency;
+        },
         initializeImportMeta(meta) {
           meta.url = 'http://localhost/' + file;
         },

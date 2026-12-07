@@ -21,7 +21,12 @@ try {
 } catch {
   returning = true; // Preserve automatic session recovery when storage is restricted.
 }
-const messages = lang === 'en' ? { ...en, ...enIndex } : { ...tr, ...trIndex };
+const messages =
+  typeof COMPILED_LOGIN !== 'undefined' && COMPILED_LOGIN
+    ? LOGIN_COPY[lang]
+    : lang === 'en'
+      ? { ...en, ...enIndex }
+      : { ...tr, ...trIndex };
 document.documentElement.lang = lang;
 document.title = messages['page.title'];
 for (const node of login.querySelectorAll('[data-i18n]')) node.textContent = messages[node.dataset.i18n];
@@ -94,11 +99,17 @@ function startConsole(blocking = false) {
   loader.hidden = !blocking;
   // Fetch SDK bytes alongside the console, without executing them or starting
   // Auth/App Check until the existing initializer reaches those stages.
-  for (const service of ['app', 'auth', 'functions', 'app-check']) {
+  const bundledSDK = document.querySelector('meta[name="vertex-sdk"]')?.content;
+  const sdkURLs = bundledSDK
+    ? [bundledSDK]
+    : ['app', 'auth', 'functions', 'app-check'].map(
+        (service) => `https://www.gstatic.com/firebasejs/11.0.0/firebase-${service}-compat.js`,
+      );
+  for (const url of sdkURLs) {
     const link = document.createElement('link');
     link.rel = 'preload';
     link.as = 'script';
-    link.href = `https://www.gstatic.com/firebasejs/11.0.0/firebase-${service}-compat.js`;
+    link.href = url;
     document.head.append(link);
   }
   // Download and parse modules while the private stylesheet loads. Preload

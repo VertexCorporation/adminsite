@@ -58,6 +58,11 @@ function tasks(data, canEdit) {
 export function renderReportContent(state) {
   const host = document.getElementById('reports-content'),
     heading = document.getElementById('reports-title');
+  const hint = document.getElementById('reports-view-hint');
+  const hintKey = { tasks: 'taskListHint', weekly: 'weekMetricsHint' }[state?.view];
+  hint.hidden = !hintKey;
+  const hintText = hintKey ? t(hintKey) : '';
+  if (hint.textContent !== hintText) hint.textContent = hintText;
   if (!state) {
     host.replaceChildren();
     return;
@@ -95,8 +100,7 @@ export function renderReportContent(state) {
           `<section class="report-person"><h3>${esc(member.name || t('unknownMember'))}</h3>${entryRows({ ...data, entries: data.entries.filter((entry) => entry.memberId === member.id) }, canEdit)}</section>`,
       )
       .join('');
-  if (state.view === 'tasks')
-    host.innerHTML = `<p class="form-hint">${esc(t('taskListHint'))}</p>` + tasks(data, canEdit);
+  if (state.view === 'tasks') host.innerHTML = tasks(data, canEdit);
   if (state.view === 'weekly')
     host.innerHTML =
       `<div class="report-stats">${[
@@ -106,7 +110,7 @@ export function renderReportContent(state) {
         ['tasksCompleted', summary.completed],
       ]
         .map(([key, value]) => `<div><span>${esc(t(key))}</span><strong>${value}</strong></div>`)
-        .join('')}</div><p class="form-hint">${esc(t('weekMetricsHint'))}</p>` +
+        .join('')}</div>` +
       entryRows({ ...data, entries: summary.entries }, canEdit) +
       `<h3>${esc(t('weekTasks'))}</h3>` +
       tasks({ ...data, tasks: summary.tasks, openTasks: [] }, canEdit);

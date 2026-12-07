@@ -321,6 +321,7 @@ export function startApp(firebaseConfig) {
                   renderProfile(user, access.isCore, access.departments, true);
                   updateHome(user, access.isCore, access.departments);
                   document.dispatchEvent(new CustomEvent('vertex:departments', { detail: access.departments }));
+                  document.dispatchEvent(new Event('vertex:restore-route'));
                 } catch (error) {
                   if (epoch === authEpoch && error.code === 'functions/permission-denied') auth.signOut();
                 }
