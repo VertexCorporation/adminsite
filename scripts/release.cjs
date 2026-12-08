@@ -98,20 +98,23 @@ function entryCopy(dictionary) {
     }),
   );
 }
-buildSync({
+const loginEntry = buildSync({
   entryPoints: [path.join(root, 'js/core/entry.js')],
   bundle: true,
   minify: true,
   format: 'esm',
-  outfile: path.join(out, prefix, 'login-entry.js'),
+  write: false,
   define: {
     'import.meta.url': 'entryModuleURL',
     COMPILED_LOGIN: 'true',
     LOGIN_COPY: JSON.stringify({ tr: entryCopy(copy), en: entryCopy(loginCopy(root, 'en')) }),
   },
   banner: { js: "const entryModuleURL = new URL('./js/core/entry.js', import.meta.url).href;" },
-});
-html = html.replace('src="js/core/entry.js"', `src="/${prefix}/login-entry.js"`);
+}).outputFiles[0].text;
+html = html.replace(
+  '<script type="module" src="js/core/entry.js"></script>',
+  () => '<script type="module">' + loginEntry.replace(/<\/script/gi, '<\\/script') + '</script>',
+);
 const imports = {};
 for (const file of files.filter((file) => file.endsWith('.js'))) imports['/' + file] = '/' + prefix + '/' + file;
 const preloadURLs = modules.preloads.map((file) => '/' + prefix + '/' + file);
