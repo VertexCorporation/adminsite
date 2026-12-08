@@ -1,4 +1,3 @@
-import { __ } from '../utils/ui.js';
 import { loadHtmlFragments } from './htmlFragments.js';
 import { translationsReady, translatePage } from '../lang.js';
 import { initDataExport } from '../modules/dataExport.js';
@@ -8,8 +7,6 @@ try {
   await loadHtmlFragments();
   translatePage();
   initDataExport();
-  // DOM references in feature modules are evaluated only after mounting HTML.
-  await import('./initializer.js');
 } catch (error) {
   document.documentElement.dataset.startupFailed = 'true';
   document.documentElement.dataset.startupStage = 'markup';
@@ -27,4 +24,10 @@ try {
   retry.onclick = () => location.reload();
   retry.focus();
   console.error('[INIT] HTML bootstrap failed.', error);
+}
+// The shell can mount and translate while the private stylesheet downloads.
+// Only initialize interactive modules after both operations succeed.
+export function initializeConsole() {
+  if (document.documentElement.dataset.startupFailed === 'true') throw new Error('Console markup unavailable');
+  return import('./initializer.js');
 }

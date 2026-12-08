@@ -133,8 +133,8 @@ function startConsole(blocking = false) {
     link.href = new URL(module, bootstrapURL).href;
     document.head.append(link);
   }
-  startup = loadStyles()
-    .then(() => import(bootstrapURL.href))
+  startup = Promise.all([loadStyles(), import(bootstrapURL.href)])
+    .then(([, bootstrap]) => bootstrap.initializeConsole())
     .then(() => {
       if (document.documentElement.dataset.startupFailed === 'true') throw new Error('Console startup failed');
       ready = true;
