@@ -125,8 +125,30 @@ const publicConfig = escape(
   JSON.stringify(JSON.parse(fs.readFileSync(path.join(root, 'firebase-config.json'), 'utf8'))),
 );
 const manifest = `<meta name="vertex-config" content="${publicConfig}"><meta name="vertex-sdk" content="/${prefix}/console-sdk.js"><meta name="vertex-workspace-preloads" content='${JSON.stringify(workspacePreloads)}'><meta name="vertex-preloads" content='${JSON.stringify(preloadURLs)}'><meta name="vertex-release" content="${release}"><meta name="vertex-bootstrap" content="/${prefix}/compiled/js/core/bootstrap.js"><meta name="vertex-fragments" content="/${prefix}/partials/"><script type="importmap">${JSON.stringify({ imports })}</script>`;
+// The module entry runs after the document is parsed. Start transfers while
+// the browser is still receiving the embedded workspace templates.
+function preloadReturningSession(stylesheet) {
+  try {
+    if (localStorage.getItem('vertexConsoleSession') !== 'active') return;
+  } catch {
+    return;
+  }
+  function preload(href, rel, as) {
+    const link = document.createElement('link');
+    link.rel = rel;
+    if (as) link.as = as;
+    link.href = href;
+    document.head.append(link);
+  }
+  preload(stylesheet, 'preload', 'style');
+  preload(document.querySelector('meta[name="vertex-sdk"]').content, 'preload', 'script');
+  for (const href of JSON.parse(document.querySelector('meta[name="vertex-preloads"]').content)) {
+    preload(href, 'modulepreload');
+  }
+}
+const warmup = `<script>(${preloadReturningSession})(${JSON.stringify('/' + prefix + '/console.css')})</script>`;
 html = html
-  .replace('</head>', manifest + '</head>')
+  .replace('</head>', manifest + warmup + '</head>')
   .replace(/(src|href)="((?:js|css)\/[^"?]+)(?:\?[^" ]*)?"/g, (_, attr, file) => `${attr}="${prefix}/${file}"`);
 // Static workspace markup is inert until bootstrap mounts it. Delivering the
 // same release's templates together avoids a waterfall of fragment requests.
