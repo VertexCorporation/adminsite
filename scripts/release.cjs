@@ -40,6 +40,12 @@ let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const consoleCSS = require('./console-styles.cjs').consoleStyles(root, html);
 fs.writeFileSync(path.join(out, prefix, 'console.css'), consoleCSS);
 fs.writeFileSync(path.join(out, prefix, 'console-sdk.js'), require('./console-sdk.cjs').consoleSDK());
+const catalogDir = path.join(out, prefix, 'catalogs');
+fs.mkdirSync(catalogDir, { recursive: true });
+for (const lang of ['tr', 'en']) {
+  const dictionary = require(path.join(root, 'l10n', lang + '.js')).default;
+  fs.writeFileSync(path.join(catalogDir, lang + '.json'), JSON.stringify(dictionary));
+}
 const compiled = {};
 const modules = require('./console-modules.cjs').consoleModules(root);
 for (const file of modules) {
@@ -124,7 +130,7 @@ const workspacePreloads = Object.fromEntries(
 const publicConfig = escape(
   JSON.stringify(JSON.parse(fs.readFileSync(path.join(root, 'firebase-config.json'), 'utf8'))),
 );
-const manifest = `<meta name="vertex-config" content="${publicConfig}"><meta name="vertex-sdk" content="/${prefix}/console-sdk.js"><meta name="vertex-workspace-preloads" content='${JSON.stringify(workspacePreloads)}'><meta name="vertex-preloads" content='${JSON.stringify(preloadURLs)}'><meta name="vertex-release" content="${release}"><meta name="vertex-bootstrap" content="/${prefix}/compiled/js/core/bootstrap.js"><meta name="vertex-fragments" content="/${prefix}/partials/"><script type="importmap">${JSON.stringify({ imports })}</script>`;
+const manifest = `<meta name="vertex-catalogs" content="/${prefix}/catalogs/"><meta name="vertex-config" content="${publicConfig}"><meta name="vertex-sdk" content="/${prefix}/console-sdk.js"><meta name="vertex-workspace-preloads" content='${JSON.stringify(workspacePreloads)}'><meta name="vertex-preloads" content='${JSON.stringify(preloadURLs)}'><meta name="vertex-release" content="${release}"><meta name="vertex-bootstrap" content="/${prefix}/compiled/js/core/bootstrap.js"><meta name="vertex-fragments" content="/${prefix}/partials/"><script type="importmap">${JSON.stringify({ imports })}</script>`;
 html = html
   .replace('</head>', manifest + '</head>')
   .replace(/(src|href)="((?:js|css)\/[^"?]+)(?:\?[^" ]*)?"/g, (_, attr, file) => `${attr}="${prefix}/${file}"`);

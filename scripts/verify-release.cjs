@@ -49,6 +49,13 @@ for (const file of ['index.html', 'customer-activate.html']) {
     if (map['/' + module] !== '/' + manifest.prefix + '/' + module) throw Error('Missing release import: ' + module);
 }
 const builtHTML = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+for (const lang of ['tr', 'en']) {
+  const expected = JSON.stringify(require(path.join(root, 'l10n', lang + '.js')).default);
+  const file = path.join(out, manifest.prefix, 'catalogs', lang + '.json');
+  if (fs.readFileSync(file, 'utf8') !== expected) throw Error('Stale translation catalog: ' + lang);
+}
+if (!builtHTML.includes(`name="vertex-catalogs" content="/${manifest.prefix}/catalogs/"`))
+  throw Error('Missing translation catalog URL');
 const workspacePreloads = Object.fromEntries(
   Object.entries(modules.workspacePreloads).map(([id, files]) => [
     id,
