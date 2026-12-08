@@ -62,12 +62,13 @@ export function translatePage() {
     const translation = __(el.getAttribute('data-i18n'));
     if (el.tagName === 'OPTGROUP') el.label = translation;
     else if (translation.includes('<')) el.innerHTML = translation;
-    else el.textContent = translation;
+    else if (el.childElementCount || el.textContent !== translation) el.textContent = translation;
   });
   for (const attribute of ['placeholder', 'title', 'value', 'aria-label', 'alt']) {
     document.querySelectorAll(`[data-i18n-${attribute}]`).forEach((el) => {
-      el.setAttribute(attribute, __(el.getAttribute(`data-i18n-${attribute}`)));
-      if (attribute === 'value') el.value = __(el.getAttribute(`data-i18n-${attribute}`));
+      const value = __(el.getAttribute(`data-i18n-${attribute}`));
+      if (el.getAttribute(attribute) !== value) el.setAttribute(attribute, value);
+      if (attribute === 'value' && el.value !== value) el.value = value;
     });
   }
   const titleKey = document.querySelector('title')?.getAttribute('data-i18n');

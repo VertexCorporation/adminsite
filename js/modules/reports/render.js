@@ -1,13 +1,21 @@
 import { __, getLang, escapeHTML as esc } from '../../utils/ui.js';
 import { days, weekSummary } from './domain.js';
 const t = (key) => __('reports.' + key);
-const label = (day) =>
-  new Intl.DateTimeFormat(getLang() === 'tr' ? 'tr-TR' : 'en-GB', {
-    day: 'numeric',
-    month: 'short',
-    weekday: 'short',
-    timeZone: 'UTC',
-  }).format(new Date(day + 'T12:00:00Z'));
+const dateFormatters = new Map();
+function label(day) {
+  const locale = getLang() === 'tr' ? 'tr-TR' : 'en-GB';
+  if (!dateFormatters.has(locale))
+    dateFormatters.set(
+      locale,
+      new Intl.DateTimeFormat(locale, {
+        day: 'numeric',
+        month: 'short',
+        weekday: 'short',
+        timeZone: 'UTC',
+      }),
+    );
+  return dateFormatters.get(locale).format(new Date(day + 'T12:00:00Z'));
+}
 const status = (value) => t('status.' + value);
 function evidenceLink(value) {
   try {
@@ -89,8 +97,7 @@ export function renderReportContent(state) {
     host.innerHTML = `<p class="state-block">${esc(t('loadError'))}</p><button type="button" class="chrome-btn-outline" data-report-retry>${esc(__('common.retry'))}</button>`;
     return;
   }
-  const data = state.data,
-    summary = weekSummary(data, state.weekStart);
+  const data = state.data;
   if (state.view === 'overview') host.innerHTML = overview(data, state.weekStart);
   if (state.view === 'daily') host.innerHTML = entryRows(data, canEdit);
   if (state.view === 'people')
@@ -101,7 +108,8 @@ export function renderReportContent(state) {
       )
       .join('');
   if (state.view === 'tasks') host.innerHTML = tasks(data, canEdit);
-  if (state.view === 'weekly')
+  if (state.view === 'weekly') {
+    const summary = weekSummary(data, state.weekStart);
     host.innerHTML =
       `<div class="report-stats">${[
         ['reportsCount', summary.reported],
@@ -114,6 +122,7 @@ export function renderReportContent(state) {
       entryRows({ ...data, entries: summary.entries }, canEdit) +
       `<h3>${esc(t('weekTasks'))}</h3>` +
       tasks({ ...data, tasks: summary.tasks, openTasks: [] }, canEdit);
+  }
 }
 export function exportReport(state) {
   if (!state?.data) return;
