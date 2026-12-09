@@ -67,12 +67,14 @@ if (!builtHTML.includes(`name="vertex-workspace-preloads" content='${JSON.string
 const preloadURLs = modules.preloads.map((file) => '/' + manifest.prefix + '/' + file);
 if (!builtHTML.includes(`name="vertex-preloads" content='${JSON.stringify(preloadURLs)}'`))
   throw Error('Stale console preload manifest');
+const fragments = JSON.parse(fs.readFileSync(path.join(out, manifest.prefix, 'fragments.json'), 'utf8'));
+if (!builtHTML.includes(`name="vertex-fragment-bundle" content="/${manifest.prefix}/fragments.json"`))
+  throw Error('Missing markup bundle URL');
 for (const match of fs
   .readFileSync(path.join(root, 'index.html'), 'utf8')
   .matchAll(/<template data-fragment="([a-z/-]+)">\s*<\/template>/g)) {
   const markup = fs.readFileSync(path.join(root, 'partials', match[1] + '.html'), 'utf8');
-  if (!builtHTML.includes(`<template data-fragment="${match[1]}" data-embedded-fragment="true">${markup}</template>`))
-    throw Error('Stale embedded fragment: ' + match[1]);
+  if (fragments[match[1]] !== markup || !builtHTML.includes(match[0])) throw Error('Stale fragment: ' + match[1]);
 }
 
 console.log('Verified generated release ' + release);

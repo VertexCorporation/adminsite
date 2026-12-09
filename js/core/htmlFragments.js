@@ -7,16 +7,30 @@ export async function loadHtmlFragments(root = document) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15000);
   try {
+    const bundleURL = document.querySelector('meta[name="vertex-fragment-bundle"]')?.content;
+    let bundle;
+    if (bundleURL) {
+      const response = await fetch(bundleURL, { signal: controller.signal });
+      if (!response.ok) throw new Error('Workspace markup unavailable');
+      bundle = await response.json();
+    }
     const fragments = await Promise.all(
       slots.map(async (slot) => {
         const name = slot.dataset.fragment;
         if (!/^[a-z]+(?:\/[a-z-]+)*$/.test(name)) throw new Error('Invalid HTML fragment name.');
         let content = slot.content;
         if (slot.dataset.embeddedFragment !== 'true') {
-          const response = await fetch(new URL(name + '.html', fragmentRoot), { signal: controller.signal });
-          if (!response.ok) throw new Error('HTML fragment unavailable: ' + name);
+          let markup;
+          if (bundleURL) {
+            markup = bundle?.[name];
+            if (typeof markup !== 'string') throw new Error('Missing HTML fragment: ' + name);
+          } else {
+            const response = await fetch(new URL(name + '.html', fragmentRoot), { signal: controller.signal });
+            if (!response.ok) throw new Error('HTML fragment unavailable: ' + name);
+            markup = await response.text();
+          }
           const template = document.createElement('template');
-          template.innerHTML = await response.text();
+          template.innerHTML = markup;
           content = template.content;
         }
         if (!content.childElementCount || content.querySelector('script')) {

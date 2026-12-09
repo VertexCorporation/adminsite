@@ -49,12 +49,10 @@ const server = http.createServer((req, res) => {
         const url = new URL(route.request().url());
         if (url.origin === base) {
           if (url.pathname.endsWith('/console-sdk.js')) return route.fulfill({ contentType: 'text/javascript', body: '' });
-          if (mode === 'startup-error' && url.pathname === '/') {
-            // Release markup is embedded: corrupt one inert template to exercise
-            // the same atomic bootstrap boundary before credentials are replayed.
-            const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8')
-              .replace('<template data-fragment="panels/models" data-embedded-fragment="true">', '$&<script>unexpected()</script>');
-            return route.fulfill({ contentType: 'text/html', body: html });
+          if (mode === 'startup-error' && url.pathname.endsWith('/fragments.json')) {
+            const fragments = JSON.parse(fs.readFileSync(path.join(dist, url.pathname), 'utf8'));
+            fragments['panels/models'] += '<script>unexpected()</script>';
+            return route.fulfill({ contentType: 'application/json', body: JSON.stringify(fragments) });
           }
           return route.continue();
         }

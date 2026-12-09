@@ -134,13 +134,16 @@ const manifest = `<meta name="vertex-catalogs" content="/${prefix}/catalogs/"><m
 html = html
   .replace('</head>', manifest + '</head>')
   .replace(/(src|href)="((?:js|css)\/[^"?]+)(?:\?[^" ]*)?"/g, (_, attr, file) => `${attr}="${prefix}/${file}"`);
-// Static workspace markup is inert until bootstrap mounts it. Delivering the
-// same release's templates together avoids a waterfall of fragment requests.
-html = html.replace(/<template data-fragment="([a-z/-]+)">\s*<\/template>/g, (_, name) => {
+// Keep the public entry small. A returning session fetches the immutable
+// workspace markup in parallel with the console code and its stylesheet.
+const fragments = {};
+for (const [, name] of html.matchAll(/<template data-fragment="([a-z/-]+)">\s*<\/template>/g)) {
   const markup = fs.readFileSync(path.join(root, 'partials', name + '.html'), 'utf8');
-  if (!markup.trim() || /<script\b/i.test(markup)) throw Error('Invalid embedded fragment: ' + name);
-  return `<template data-fragment="${name}" data-embedded-fragment="true">${markup}</template>`;
-});
+  if (!markup.trim() || /<script\b/i.test(markup)) throw Error('Invalid workspace fragment: ' + name);
+  fragments[name] = markup;
+}
+fs.writeFileSync(path.join(out, prefix, 'fragments.json'), JSON.stringify(fragments));
+html = html.replace('</head>', `<meta name="vertex-fragment-bundle" content="/${prefix}/fragments.json"></head>`);
 fs.writeFileSync(path.join(out, 'index.html'), html);
 let activation = fs.readFileSync(path.join(root, 'customer-activate.html'), 'utf8');
 activation = activation

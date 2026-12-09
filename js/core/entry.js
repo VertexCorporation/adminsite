@@ -115,13 +115,15 @@ function startConsole(blocking = false) {
   // Download and parse modules while the private stylesheet loads. Preload
   // does not evaluate feature modules before their HTML has been mounted.
   const catalogRoot = document.querySelector('meta[name="vertex-catalogs"]')?.content;
-  if (catalogRoot) {
-    const catalog = document.createElement('link');
-    catalog.rel = 'preload';
-    catalog.as = 'fetch';
-    catalog.crossOrigin = 'anonymous';
-    catalog.href = new URL(lang + '.json', new URL(catalogRoot, location.href)).href;
-    document.head.append(catalog);
+  const fragmentBundle = document.querySelector('meta[name="vertex-fragment-bundle"]')?.content;
+  for (const url of [catalogRoot && new URL(lang + '.json', new URL(catalogRoot, location.href)), fragmentBundle]) {
+    if (!url) continue;
+    const preload = document.createElement('link');
+    preload.rel = 'preload';
+    preload.as = 'fetch';
+    preload.crossOrigin = 'anonymous';
+    preload.href = url;
+    document.head.append(preload);
   }
   const preloadManifest = document.querySelector('meta[name="vertex-preloads"]')?.content;
   const modules = preloadManifest ? JSON.parse(preloadManifest) : ['./bootstrap.js', './initializer.js', '../main.js'];
