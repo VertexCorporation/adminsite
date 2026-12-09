@@ -89,9 +89,13 @@ export function initAdaptiveGrids() {
     observer.observe(grid, { childList: true });
     for (const card of grid.children) observer.observe(card, cardOptions);
   }
-  window.addEventListener('resize', () => {
-    resized = true;
-    schedule();
-  }, { passive: true });
+  window.addEventListener(
+    'resize',
+    () => {
+      resized = true;
+      schedule();
+    },
+    { passive: true },
+  );
   updateGridVisibleCounts();
 }
