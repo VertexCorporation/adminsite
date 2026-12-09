@@ -96,7 +96,12 @@ const server=http.createServer(async(req,res)=>{
             if(url.pathname.endsWith('/js/core/initializer.js')){
               const file=path.join(dist,url.pathname);
               let source=fs.readFileSync(file,'utf8');
-              if(process.env.AUDIT_REAL_SDK==='1')source=source.includes("const { startApp } = await import('../main.js');")?source.replace("const { startApp } = await import('../main.js');",fixtureInstall+"\nconst { startApp } = await import('../main.js');"):source.replace(/((?:const|let|var)\s*\{startApp:[^}]+\}=await import\([^)]*\);)/,match=>fixtureInstall+'\n'+match);
+              if(process.env.AUDIT_REAL_SDK==='1'){
+                // Install the synthetic identity after the real SDK is ready, immediately before startup.
+                const binding=/((?:const|let|var)\s*\{\s*startApp(?:\s*:\s*[\w$]+)?\s*\}\s*=\s*await [\w$]+;)/;
+                if(!binding.test(source))throw Error('Unable to locate application startup in the audited release');
+                source=source.replace(binding,match=>fixtureInstall+'\n'+match);
+              }
               else source="import {startApp} from '../main.js'; startApp({apiKey:'synthetic-audit'});";
               return await req.respond({status:200,contentType:'text/javascript',body:source});
             }

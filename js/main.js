@@ -14,7 +14,7 @@ import { initShell, refreshNavigation, closePopover, closeDrawer, closeModal } f
 import { deploymentCapabilities } from './core/deployment-capabilities.js';
 import { initFirebase, auth, db, consolePeopleCall } from './core/firebase.js';
 import * as dom from './utils/dom.js';
-import { userErrorMessage, showToast, __, getLang, setLang, translatePage, onLangChange } from './utils/ui.js';
+import { userErrorMessage, showToast, __, getLang, setLang, onLangChange } from './utils/ui.js';
 
 // Import module initializers
 import {
@@ -465,7 +465,6 @@ export function startApp(firebaseConfig) {
 
   dom.logoutBtn.addEventListener('click', () => auth.signOut());
 
-  translatePage();
   document.getElementById('lang-indicator').textContent = __('lang.name');
   onLangChange(() => {
     document.getElementById('lang-indicator').textContent = __('lang.name');

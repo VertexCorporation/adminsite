@@ -105,6 +105,10 @@ const configuration = (async () => {
   return config;
 })();
 void configuration.catch(() => {});
+// DOM references are safe after the fragments have mounted. Evaluate the UI
+// while the SDK is loading. Only startApp binds services and checks access.
+const application = import('../main.js');
+void application.catch(() => {});
 try {
   if (['localhost', '127.0.0.1'].includes(location.hostname)) self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
   startupStage = 'sdk-core';
@@ -126,7 +130,7 @@ try {
   if (typeof firebase.functions !== 'function') throw new Error('Firebase Functions SDK unavailable');
   // Keep feature module fetch/evaluation errors inside the bootstrap error boundary.
   startupStage = 'application';
-  const { startApp } = await import('../main.js');
+  const { startApp } = await application;
   if (!startupFailed) await startApp(config);
   startupStage = 'authentication';
 } catch (error) {
