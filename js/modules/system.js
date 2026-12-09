@@ -27,6 +27,9 @@ export function initSystemSections() {
     export: 'catalog.transfer',
   };
   function render() {
+    // Hidden settings must not publish a workspace event and start loading
+    // the permissions editor while another panel is being restored.
+    if (!system.classList.contains('active')) return;
     const visible = Object.keys(sections).filter((key) =>
       sections[key].some((id) => {
         const card = document.getElementById(id);
@@ -90,10 +93,8 @@ export function initSystemSections() {
     );
   }
   document.addEventListener('vertex:system-section', (event) => {
-    if (sections[event.detail]) {
-      selected = event.detail;
-      render();
-    }
+    if (sections[event.detail]) selected = event.detail;
+    render();
   });
   onLangChange(render);
   document.addEventListener('vertex:departments', () => queueMicrotask(render));

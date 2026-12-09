@@ -179,6 +179,7 @@ function initNavigation() {
       update();
       if (changed && !restoringRoute) animateViewEntry(target);
     }
+    if (target.id === 'tab-system' && !destination) document.dispatchEvent(new Event('vertex:system-section'));
     if (target.id === 'tab-chat')
       document.dispatchEvent(new CustomEvent('vertex:workspace', { detail: { keys: ['chat.channels'] } }));
     if (target.id === 'tab-home')
