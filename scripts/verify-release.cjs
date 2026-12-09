@@ -67,14 +67,15 @@ if (!builtHTML.includes(`name="vertex-workspace-preloads" content='${JSON.string
 const preloadURLs = modules.preloads.map((file) => '/' + manifest.prefix + '/' + file);
 if (!builtHTML.includes(`name="vertex-preloads" content='${JSON.stringify(preloadURLs)}'`))
   throw Error('Stale console preload manifest');
-const fragments = JSON.parse(fs.readFileSync(path.join(out, manifest.prefix, 'fragments.json'), 'utf8'));
-if (!builtHTML.includes(`name="vertex-fragment-bundle" content="/${manifest.prefix}/fragments.json"`))
-  throw Error('Missing markup bundle URL');
-for (const match of fs
-  .readFileSync(path.join(root, 'index.html'), 'utf8')
-  .matchAll(/<template data-fragment="([a-z/-]+)">\s*<\/template>/g)) {
-  const markup = fs.readFileSync(path.join(root, 'partials', match[1] + '.html'), 'utf8');
-  if (fragments[match[1]] !== markup || !builtHTML.includes(match[0])) throw Error('Stale fragment: ' + match[1]);
+if (!builtHTML.includes(`name="vertex-fragment-bundle" content="/${manifest.prefix}/fragments-{lang}.json"`))
+  throw Error('Missing localized markup bundle URL');
+for (const lang of ['tr', 'en']) {
+  const source = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const bundle = require('./localized-fragments.cjs').localizedFragments(root, source, lang);
+  const packed = fs.readFileSync(path.join(out, manifest.prefix, 'fragments-' + lang + '.json'), 'utf8');
+  if (packed !== JSON.stringify(bundle)) throw Error('Stale markup bundle: ' + lang);
+  for (const name of Object.keys(bundle.fragments))
+    if (!builtHTML.includes(`<template data-fragment="${name}">`)) throw Error('Missing fragment slot: ' + name);
 }
 
 console.log('Verified generated release ' + release);

@@ -1,3 +1,4 @@
+import { translateElements } from './core/translateElements.js';
 import tr from '../l10n/tr.js';
 import en from '../l10n/en.js';
 
@@ -68,20 +69,7 @@ function dispatchLangChange() {
 let lastTranslatedTitle;
 export function translatePage() {
   document.documentElement.lang = currentLang;
-  document.querySelectorAll('[data-i18n]').forEach((el) => {
-    if (el.tagName === 'TITLE' || el.tagName === 'META') return;
-    const translation = __(el.getAttribute('data-i18n'));
-    if (el.tagName === 'OPTGROUP') el.label = translation;
-    else if (translation.includes('<')) el.innerHTML = translation;
-    else if (el.childElementCount || el.textContent !== translation) el.textContent = translation;
-  });
-  for (const attribute of ['placeholder', 'title', 'value', 'aria-label', 'alt']) {
-    document.querySelectorAll(`[data-i18n-${attribute}]`).forEach((el) => {
-      const value = __(el.getAttribute(`data-i18n-${attribute}`));
-      if (el.getAttribute(attribute) !== value) el.setAttribute(attribute, value);
-      if (attribute === 'value' && el.value !== value) el.value = value;
-    });
-  }
+  translateElements(document, __);
   const titleKey = document.querySelector('title')?.getAttribute('data-i18n');
   // A page controller may own the title. Do not overwrite its dynamic title.
   if (

@@ -49,9 +49,9 @@ const server = http.createServer((req, res) => {
         const url = new URL(route.request().url());
         if (url.origin === base) {
           if (url.pathname.endsWith('/console-sdk.js')) return route.fulfill({ contentType: 'text/javascript', body: '' });
-          if (mode === 'startup-error' && url.pathname.endsWith('/fragments.json')) {
+          if (mode === 'startup-error' && /\/fragments-(tr|en)\.json$/.test(url.pathname)) {
             const fragments = JSON.parse(fs.readFileSync(path.join(dist, url.pathname), 'utf8'));
-            fragments['panels/models'] += '<script>unexpected()</script>';
+            fragments.fragments['panels/models'] += '<script>unexpected()</script>';
             return route.fulfill({ contentType: 'application/json', body: JSON.stringify(fragments) });
           }
           return route.continue();

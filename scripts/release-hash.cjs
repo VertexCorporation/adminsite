@@ -9,6 +9,7 @@ function releaseHash(root, files) {
     'scripts/release.cjs',
     'scripts/source-files.cjs',
     'scripts/login-copy.cjs',
+    'scripts/localized-fragments.cjs',
     'scripts/console-styles.cjs',
     'scripts/console-sdk.cjs',
     'scripts/console-modules.cjs',

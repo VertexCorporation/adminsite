@@ -116,7 +116,10 @@ function startConsole(blocking = false) {
   // does not evaluate feature modules before their HTML has been mounted.
   const catalogRoot = document.querySelector('meta[name="vertex-catalogs"]')?.content;
   const fragmentBundle = document.querySelector('meta[name="vertex-fragment-bundle"]')?.content;
-  for (const url of [catalogRoot && new URL(lang + '.json', new URL(catalogRoot, location.href)), fragmentBundle]) {
+  for (const url of [
+    catalogRoot && new URL(lang + '.json', new URL(catalogRoot, location.href)),
+    fragmentBundle?.replace('{lang}', lang),
+  ]) {
     if (!url) continue;
     const preload = document.createElement('link');
     preload.rel = 'preload';

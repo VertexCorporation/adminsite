@@ -1,11 +1,12 @@
 import { loadHtmlFragments } from './htmlFragments.js';
-import { translationsReady, translatePage } from '../lang.js';
+import { getLang, translationsReady, translatePage } from '../lang.js';
 import { initDataExport } from '../modules/dataExport.js';
 
 await translationsReady;
 try {
-  await loadHtmlFragments();
-  translatePage();
+  const lang = getLang();
+  const localized = await loadHtmlFragments(document, lang);
+  if (!localized || lang !== getLang()) translatePage();
   initDataExport();
 } catch (error) {
   document.documentElement.dataset.startupFailed = 'true';
