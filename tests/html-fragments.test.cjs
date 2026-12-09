@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-function harness(respond, fragmentPath = null, embeddedHTML = null) {
+function harness(respond, fragmentPath = null, embeddedHTML = null, bundlePath = null) {
     const mounted = [], requests = [];
     const parse = html => ({ html, childElementCount: html.trim() ? 1 : 0,
         querySelector: selector => selector === 'script' && html.includes('<script') });
@@ -12,7 +12,10 @@ function harness(respond, fragmentPath = null, embeddedHTML = null) {
         dataset: {fragment: name, ...(embeddedHTML===null?{}:{embeddedFragment:'true'})}, content: embeddedHTML === null ? null : parse(embeddedHTML), replaceWith(content) {mounted.push(content.html);}
     }));
     const document = {
-        querySelector: () => fragmentPath ? {content: fragmentPath} : null,
+        querySelector(selector) {
+            const content = selector === 'meta[name="vertex-fragments"]' ? fragmentPath : bundlePath;
+            return content ? {content} : null;
+        },
         querySelectorAll: () => slots,
         createElement: () => ({
             set innerHTML(html) {
@@ -62,4 +65,16 @@ test('embedded release templates mount atomically without extra network requests
  await h.load();assert.equal(h.mounted.length,2);assert.equal(h.requests.length,0);
  const invalid=harness(()=>{throw Error('Unexpected network');},null,'<script>unexpected()</script>');
  await assert.rejects(invalid.load(),/Invalid HTML fragment/);assert.deepEqual(invalid.mounted,[]);
+});
+
+test('versioned markup bundle is fetched once and a missing panel leaves the document untouched', async () => {
+    const bundle = {navigation: '<nav>Menu</nav>', 'panels/models': '<section>Models</section>'};
+    const h = harness(() => ({ok: true, json: async () => bundle}), null, null, '/release/fragments.json');
+    await h.load();
+    assert.deepEqual(h.requests.map(({url}) => url), ['/release/fragments.json']);
+    assert.deepEqual(h.mounted, Object.values(bundle));
+    delete bundle['panels/models'];
+    h.mounted.length = 0;
+    await assert.rejects(h.load(), /Missing HTML fragment/);
+    assert.deepEqual(h.mounted, []);
 });
