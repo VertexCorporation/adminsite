@@ -139,6 +139,8 @@ function startConsole(blocking = false) {
     const action = params.get('view');
     let feature;
     if (panel.startsWith('origin.') || panel === 'models.origin') feature = 'origin';
+    if (panel === 'models.library' || panel === 'models.manage') feature = 'models';
+    if (panel.startsWith('subscriptions.')) feature = 'subscriptions';
     if (panel === 'legal.documents') feature = 'legal';
     if (panel === 'users.statistics' || panel === 'users.directory') feature = 'directory';
     if (panel === 'system.teamLog') {
@@ -146,7 +148,14 @@ function startConsole(blocking = false) {
       if (action === 'honor') feature = 'siteTeam';
     }
     const workspaceManifest = document.querySelector('meta[name="vertex-workspace-preloads"]')?.content;
-    if (feature && workspaceManifest) modules.push(...(JSON.parse(workspaceManifest)[feature] || []));
+    if (feature && workspaceManifest) {
+      const manifest = JSON.parse(workspaceManifest);
+      const dependencies = new Set(manifest[feature] || []);
+      if (panel === 'subscriptions.assign') {
+        for (const file of manifest.origin || []) dependencies.add(file);
+      }
+      modules.push(...dependencies);
+    }
   }
   for (const module of modules) {
     const link = document.createElement('link');
