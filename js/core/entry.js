@@ -1,3 +1,4 @@
+import { loadScript } from './loadScript.js';
 import tr from '../../l10n/tr/common.js';
 import en from '../../l10n/en/common.js';
 import trIndex from '../../l10n/tr/ui-index.js';
@@ -97,20 +98,22 @@ function startConsole(blocking = false) {
   if (!loader.isConnected) document.body.append(loader);
   // Preparing while someone types must not cover or replace the sign-in form.
   loader.hidden = !blocking;
-  // Fetch SDK bytes alongside the console, without executing them or starting
-  // Auth/App Check until the existing initializer reaches those stages.
-  const bundledSDK = document.querySelector('meta[name="vertex-sdk"]')?.content;
-  const sdkURLs = bundledSDK
-    ? [bundledSDK]
-    : ['app', 'auth', 'functions', 'app-check'].map(
-        (service) => `https://www.gstatic.com/firebasejs/11.0.0/firebase-${service}-compat.js`,
-      );
-  for (const url of sdkURLs) {
-    const link = document.createElement('link');
-    link.rel = 'preload';
-    link.as = 'script';
-    link.href = url;
-    document.head.append(link);
+  // The bundled SDK can register its services during markup preparation.
+  // Authentication and all protected calls still start in the initializer.
+  const sdk = document.querySelector('meta[name="vertex-sdk"]');
+  const sdkReady =
+    sdk &&
+    loadScript(sdk.content).then(() => {
+      sdk.dataset.loaded = 'true';
+    });
+  if (!sdk) {
+    for (const service of ['app', 'auth', 'functions', 'app-check']) {
+      const link = document.createElement('link');
+      link.rel = 'preload';
+      link.as = 'script';
+      link.href = `https://www.gstatic.com/firebasejs/11.0.0/firebase-${service}-compat.js`;
+      document.head.append(link);
+    }
   }
   // Download and parse modules while the private stylesheet loads. Preload
   // does not evaluate feature modules before their HTML has been mounted.
@@ -147,7 +150,7 @@ function startConsole(blocking = false) {
     link.href = new URL(module, bootstrapURL).href;
     document.head.append(link);
   }
-  startup = Promise.all([loadStyles(), import(bootstrapURL.href)])
+  startup = Promise.all([loadStyles(), import(bootstrapURL.href), sdkReady])
     .then(([, bootstrap]) => bootstrap.initializeConsole())
     .then(() => {
       if (document.documentElement.dataset.startupFailed === 'true') throw new Error('Console startup failed');

@@ -1,3 +1,4 @@
+import { loadScript } from './loadScript.js';
 import { translationsReady, translatePage } from '../lang.js';
 import { fetchFirebaseConfig } from './appConfig.js';
 
@@ -45,44 +46,6 @@ const observer = new MutationObserver(() => {
   }
 });
 observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-// Mobile networks can intermittently fail one of the Firebase CDN requests.
-// Retry the affected SDK asset once, instead of failing the whole console.
-const loadScriptOnce = (url) =>
-  new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    const timer = setTimeout(() => {
-      script.onload = script.onerror = null;
-      script.remove();
-      reject(new Error('SDK load timed out'));
-    }, 10000);
-    script.src = url;
-    script.async = true;
-    script.onload = () => {
-      clearTimeout(timer);
-      script.onload = script.onerror = null;
-      resolve();
-    };
-    script.onerror = () => {
-      clearTimeout(timer);
-      script.onload = script.onerror = null;
-      script.remove();
-      reject(new Error('SDK could not load'));
-    };
-    document.head.appendChild(script);
-  });
-const loadScript = async (url) => {
-  let lastError;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      await loadScriptOnce(url);
-      return;
-    } catch (error) {
-      lastError = error;
-      if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 400));
-    }
-  }
-  throw lastError;
-};
 // Public configuration can load alongside SDK bytes. Observe rejection immediately
 // so a slow SDK cannot turn a configuration failure into an unhandled promise.
 const configuration = (async () => {
@@ -112,9 +75,9 @@ void application.catch(() => {});
 try {
   if (['localhost', '127.0.0.1'].includes(location.hostname)) self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
   startupStage = 'sdk-core';
-  const bundledSDK = document.querySelector('meta[name="vertex-sdk"]')?.content;
+  const bundledSDK = document.querySelector('meta[name="vertex-sdk"]');
   if (bundledSDK) {
-    await loadScript(bundledSDK);
+    if (bundledSDK.dataset.loaded !== 'true') await loadScript(bundledSDK.content);
   } else {
     await loadScript('https://www.gstatic.com/firebasejs/11.0.0/firebase-app-compat.js');
     if (typeof firebase === 'undefined') throw new Error('Firebase core SDK unavailable');
