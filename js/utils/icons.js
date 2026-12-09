@@ -245,7 +245,7 @@ export const ICON_NAMES = Object.keys(PATHS);
 export function hydrateIcons(root = document) {
   root.querySelectorAll('[data-icon]').forEach((el) => {
     const name = LEGACY_NAMES[el.dataset.icon] || el.dataset.icon;
-    const holder = document.createElement('template');
+    const holder = el.ownerDocument.createElement('template');
     holder.innerHTML = icon(name, { cls: el.className });
     el.replaceWith(holder.content.firstChild);
   });

@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
+const { hydrateIcons } = require('../js/utils/icons.js');
 const { translateElements } = require('../js/core/translateElements.js');
 
 function localizedFragments(root, html, lang) {
@@ -18,6 +19,7 @@ function localizedFragments(root, html, lang) {
         if (!Object.hasOwn(catalog, key)) throw Error('Missing ' + lang + ' translation: ' + key);
         return catalog[key];
       });
+      hydrateIcons(template.content);
       fragments[name] = template.innerHTML;
     }
     return { lang, fragments };
