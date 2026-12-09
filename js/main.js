@@ -175,7 +175,7 @@ export function startApp(firebaseConfig) {
       const keys = event.detail?.keys || [];
       if (event.detail?.featuresReady) return;
       const serial = ++preparation;
-      if (features.ready(keys)) return;
+      if (features.ready(keys, event.detail?.action)) return;
       event.stopImmediatePropagation();
       const token = captureSession();
       const panel = document.querySelector('.tab-panel.active');
@@ -186,7 +186,7 @@ export function startApp(firebaseConfig) {
         panel.setAttribute('aria-busy', 'true');
       }
       void features
-        .ensure(keys)
+        .ensure(keys, event.detail?.action)
         .then(() => {
           if (serial !== preparation || !sessionIsCurrent(token)) return;
           applyChipVisibility();

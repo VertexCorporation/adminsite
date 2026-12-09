@@ -134,13 +134,17 @@ function startConsole(blocking = false) {
   const preloadManifest = document.querySelector('meta[name="vertex-preloads"]')?.content;
   const modules = preloadManifest ? JSON.parse(preloadManifest) : ['./bootstrap.js', './initializer.js', '../main.js'];
   if (blocking) {
-    const panel = new URLSearchParams(location.search).get('panel') || '';
-    const feature =
-      panel.startsWith('origin.') || panel === 'models.origin'
-        ? 'origin'
-        : panel === 'legal.documents'
-          ? 'legal'
-          : null;
+    const params = new URLSearchParams(location.search);
+    const panel = params.get('panel') || '';
+    const action = params.get('view');
+    let feature;
+    if (panel.startsWith('origin.') || panel === 'models.origin') feature = 'origin';
+    if (panel === 'legal.documents') feature = 'legal';
+    if (panel === 'users.statistics' || panel === 'users.directory') feature = 'directory';
+    if (panel === 'system.teamLog') {
+      if (action === 'stars' || action === 'chefs') feature = 'teamCards';
+      if (action === 'honor') feature = 'siteTeam';
+    }
     const workspaceManifest = document.querySelector('meta[name="vertex-workspace-preloads"]')?.content;
     if (feature && workspaceManifest) modules.push(...(JSON.parse(workspaceManifest)[feature] || []));
   }

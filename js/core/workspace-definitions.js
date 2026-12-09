@@ -66,12 +66,14 @@ export const workspaceDefinitions = [
   { id: 'chat', scopes: ['chat.channels'], load: () => import('../modules/consoleChat.js'), init: 'initConsoleChat' },
   {
     id: 'site-team',
+    actions: ['honor'],
     scopes: ['system.teamLog'],
     load: () => import('../modules/siteTeam.js'),
     init: 'initSiteTeamPanel',
   },
   {
     id: 'team-cards',
+    actions: ['stars', 'chefs'],
     scopes: ['system.teamLog'],
     load: () => import('../modules/teamCards.js'),
     init: 'initTeamCardsPanel',
