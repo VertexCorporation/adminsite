@@ -25,7 +25,7 @@ const t = (key) => __('reports.' + key);
 let expandedDepartment = '',
   selectedDepartment = '',
   selectedView = 'overview',
-  week = monday();
+  week;
 function renderNavigation() {
   const access = getCurrentUserAccess(),
     departments = reportDepartments(access, PERMISSION_DEPARTMENTS);
@@ -39,12 +39,18 @@ function renderNavigation() {
   host.closest('.nav-module').hidden = !departments.length;
 }
 function expandDepartment(department) {
+  if (department === expandedDepartment) return;
+  for (const [id, open] of [
+    [expandedDepartment, false],
+    [department, true],
+  ]) {
+    if (!id) continue;
+    const section = document.getElementById('report-nav-' + id);
+    if (!section) continue;
+    section.previousElementSibling.setAttribute('aria-expanded', String(open));
+    section.inert = !open;
+  }
   expandedDepartment = department;
-  document.querySelectorAll('.report-department-toggle').forEach((button) => {
-    const open = button.dataset.reportDepartment === department;
-    button.setAttribute('aria-expanded', String(open));
-    document.getElementById('report-nav-' + button.dataset.reportDepartment).inert = !open;
-  });
 }
 export function initReportsModule() {
   renderNavigation();
@@ -92,8 +98,9 @@ export function initReportsModule() {
     selectedDepartment = department;
     selectedView = view;
     expandDepartment(department);
+    week ??= monday();
     if (changed || !reportsStore.value) void loadReportWeek(department, week, view);
-    else selectReportView(view);
+    else if (reportsStore.value.view !== view) selectReportView(view);
   });
   const changeWeek = (next) => {
     week = monday(next);
