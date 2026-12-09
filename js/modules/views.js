@@ -37,10 +37,13 @@ export function showWorkspace(tab, keys, action = '') {
 
 /** Every grid records its actual number of visible panels. */
 export function updateGridVisibleCounts(scope) {
-  const root = scope || document;
+  measureGrids((scope || document).querySelectorAll('.grid-layout'));
+}
+
+function measureGrids(grids) {
   // Measure the entire group before writing any columns. Interleaving reads
   // and writes forces another layout for each grid during a resize.
-  const layouts = [...root.querySelectorAll('.grid-layout')].map((grid) => {
+  const layouts = [...grids].map((grid) => {
     const visible = [...grid.children].filter((el) => !el.hidden && getComputedStyle(el).display !== 'none').length;
     const width = grid.getBoundingClientRect().width || window.innerWidth;
     const maximum = Math.max(1, Math.floor((width + 16) / 316));
@@ -57,24 +60,38 @@ export function initAdaptiveGrids() {
   if (adaptiveGridsInitialized) return;
   adaptiveGridsInitialized = true;
   let frame = null;
+  const changed = new Set();
+  let resized = false;
   const schedule = () => {
     if (frame !== null) return;
     frame = requestAnimationFrame(() => {
       frame = null;
-      updateGridVisibleCounts();
+      if (resized) updateGridVisibleCounts();
+      else measureGrids(changed);
+      changed.clear();
+      resized = false;
     });
   };
-  const observer = new MutationObserver(schedule);
+  const cardOptions = { attributes: true, attributeFilter: ['hidden', 'style'] };
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      const grid = record.target.closest('.grid-layout');
+      if (grid) changed.add(grid);
+      if (record.type === 'childList') {
+        for (const card of record.addedNodes) {
+          if (card.nodeType === 1) observer.observe(card, cardOptions);
+        }
+      }
+    }
+    schedule();
+  });
   for (const grid of document.querySelectorAll('.grid-layout')) {
-    observer.observe(grid, { childList: true, subtree: false });
-    // Attribute watches belong to cards, not grids: computed column writes
-    // must never trigger their own observer in an endless render loop.
-    for (const card of grid.children)
-      observer.observe(card, {
-        attributes: true,
-        attributeFilter: ['hidden', 'style'],
-      });
+    observer.observe(grid, { childList: true });
+    for (const card of grid.children) observer.observe(card, cardOptions);
   }
-  window.addEventListener('resize', schedule, { passive: true });
+  window.addEventListener('resize', () => {
+    resized = true;
+    schedule();
+  }, { passive: true });
   updateGridVisibleCounts();
 }
