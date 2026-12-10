@@ -10,11 +10,13 @@ function releaseHash(root, files) {
     'scripts/source-files.cjs',
     'scripts/login-copy.cjs',
     'scripts/console-styles.cjs',
+    'scripts/console-sdk.cjs',
     'scripts/console-modules.cjs',
     'scripts/release-hash.cjs',
   ])
     hash.update(file).update(fs.readFileSync(path.join(root, file)));
   hash.update(require('esbuild').version);
+  hash.update(require('./console-sdk.cjs').consoleSDK());
   return hash.digest('hex').slice(0, 12);
 }
 module.exports = { releaseHash };
