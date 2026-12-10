@@ -26,6 +26,11 @@ try {
   retry.focus();
   console.error('[INIT] HTML bootstrap failed.', error);
 }
+// DOM bindings in main are safe to evaluate once the fragments exist. Start
+// that work while the SDK and stylesheet finish, before interactive startup.
+if (document.documentElement.dataset.startupFailed !== 'true') {
+  void import('../main.js').catch(() => {});
+}
 // The shell can mount and translate while the private stylesheet downloads.
 // Only initialize interactive modules after both operations succeed.
 export function initializeConsole() {

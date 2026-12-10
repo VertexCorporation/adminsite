@@ -59,6 +59,32 @@ html = html.replace(/(<template id="console-styles">)([\s\S]*?)(<\/template>)/, 
   const optional = content.replace(/<link rel="stylesheet" href="css\/[^\"]+"\s*\/>/g, '');
   return open + optional + `<link rel="stylesheet" href="/${prefix}/console.css" />` + close;
 });
+// A confirmed returning visit can download the cold-start resources while the
+// parser is still reading the document. The entry module owns initialization.
+const resourceHint = buildSync({
+  stdin: {
+    contents: `
+      try {
+        if (localStorage.getItem('vertexConsoleSession') === 'active') {
+          const base = ${JSON.stringify('/' + prefix + '/')};
+          const lang = localStorage.getItem('siteLang') === 'en' ? 'en' : 'tr';
+          for (const [file, as] of [['console-sdk.js', 'script'], ['console.css', 'style'],
+              ['catalogs/' + lang + '.json', 'fetch'], ['fragments-' + lang + '.json', 'fetch']]) {
+            const link = document.createElement('link');
+            link.rel = 'preload';
+            link.as = as;
+            if (as === 'fetch') link.crossOrigin = 'anonymous';
+            link.href = base + file;
+            document.head.append(link);
+          }
+        }
+      } catch { /* Storage is optional. */ }
+    `,
+  },
+  minify: true,
+  write: false,
+}).outputFiles[0].text;
+html = html.replace('<meta charset="UTF-8" />', (meta) => meta + '<script>' + resourceHint + '</script>');
 const loginCopy = require('./login-copy.cjs');
 const copy = loginCopy(root);
 const escape = (value) =>
