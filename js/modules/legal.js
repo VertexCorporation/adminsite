@@ -1,6 +1,5 @@
 import { getEffectivePanelLevel } from './roles.js';
 import { legalCall, clearLegalCache, peekLegalDocument } from '../services/legalService.js';
-import { renderLegalMarkdown } from '../services/legalMarkdown.js';
 import { captureSession, sessionIsCurrent, onSessionReset } from '../core/session.js';
 import { __, getLang, onLangChange, userErrorMessage } from '../utils/ui.js';
 import {
@@ -77,7 +76,20 @@ function setDetailLoading(value) {
     crossfade(el('detail').parentElement, paint, { duration: 240, preserveHeight: false });
   else paint();
 }
+let previewVersion = 0;
+async function previewDraft() {
+  const version = ++previewVersion;
+  const selected = current;
+  try {
+    const { renderLegalMarkdown } = await import('../services/legalMarkdown.js');
+    if (version === previewVersion && current && current === selected && !busy)
+      preview(renderLegalMarkdown(el('html').value), true);
+  } catch (error) {
+    if (version === previewVersion && current === selected) el('status').textContent = userErrorMessage(error);
+  }
+}
 function preview(html, animate = false) {
+  ++previewVersion;
   showLegalPreview(
     '<!doctype html><html lang="' +
       (current?.locale || 'en') +
@@ -495,7 +507,7 @@ export function initLegalModule() {
   el('save').onclick = () => mutate('save');
   el('publish').onclick = () => mutate('publish');
   el('translate').onclick = () => mutate('translate');
-  el('preview-draft').onclick = () => preview(renderLegalMarkdown(el('html').value), true);
+  el('preview-draft').onclick = previewDraft;
   el('preview-published').onclick = () => current?.published && preview(current.published.html, true);
   el('more').onclick = () => loadHistory(true);
   el('history-section').addEventListener('toggle', () => {
@@ -507,7 +519,7 @@ export function initLegalModule() {
       lock(busy);
       clearTimeout(timer);
       timer = setTimeout(() => {
-        if (current && !busy) preview(renderLegalMarkdown(el('html').value), true);
+        if (current && !busy) void previewDraft();
       }, 200);
     });
   document.querySelectorAll('[data-legal-format]').forEach((button) => {

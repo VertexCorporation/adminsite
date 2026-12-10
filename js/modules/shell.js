@@ -72,20 +72,21 @@ function expandModule(module, expanded) {
 export function refreshNavigation() {
   document.querySelectorAll('.nav-module').forEach((module) => {
     const button = module.querySelector('.dock-btn');
-    let available = button.style.display !== 'none';
-    module.querySelectorAll('[data-nav-panel]').forEach((child) => {
-      const keys = child.dataset.navPanel.split(',');
-      child.hidden = !keys.some(
-        (key) => (key !== 'system.deptPerms' || isPanelAdmin()) && getEffectivePanelLevel(key) !== 'none',
-      );
-      if (child.dataset.navAction === 'model-editor')
-        child.hidden = getEffectivePanelLevel('models.manage') !== 'write';
-      if (child.dataset.navAction === 'templates') child.hidden = !isPanelAdmin();
-      if (child.dataset.navAction === 'certificates') child.hidden = !isPanelAdmin();
+    const children = module.querySelectorAll('[data-nav-panel]');
+    let hasVisibleChild = false;
+    children.forEach((child) => {
+      let visible;
+      if (child.dataset.navAction === 'model-editor') visible = getEffectivePanelLevel('models.manage') === 'write';
+      else if (['templates', 'certificates'].includes(child.dataset.navAction)) visible = isPanelAdmin();
+      else
+        visible = child.dataset.navPanel
+          .split(',')
+          .some((key) => (key !== 'system.deptPerms' || isPanelAdmin()) && getEffectivePanelLevel(key) !== 'none');
+      child.toggleAttribute('hidden', !visible);
+      if (visible) hasVisibleChild = true;
     });
-    const children = [...module.querySelectorAll('[data-nav-panel]')];
-    available = available && (!children.length || children.some((child) => !child.hidden));
-    module.hidden = !available;
+    const available = button.style.display !== 'none' && (!children.length || hasVisibleChild);
+    module.toggleAttribute('hidden', !available);
     module.querySelectorAll('.catalog-subheading').forEach((heading) => {
       let next = heading.nextElementSibling,
         visible = false;
@@ -93,14 +94,12 @@ export function refreshNavigation() {
         if (next.matches('[data-nav-panel]') && !next.hidden) visible = true;
         next = next.nextElementSibling;
       }
-      heading.hidden = !visible;
+      heading.toggleAttribute('hidden', !visible);
     });
-    button
-      .querySelector('.nav-chevron')
-      ?.toggleAttribute('hidden', ![...module.querySelectorAll('[data-nav-panel]')].some((child) => !child.hidden));
+    button.querySelector('.nav-chevron')?.toggleAttribute('hidden', !hasVisibleChild);
     expandModule(module, available && button.classList.contains('active'));
   });
-  document.querySelectorAll('.sidebar-sub-btn').forEach((child) => child.removeAttribute('aria-current'));
+  document.querySelectorAll('.sidebar-sub-btn[aria-current]').forEach((child) => child.removeAttribute('aria-current'));
   const activeModule = document.querySelector('.nav-module .dock-btn.active')?.closest('.nav-module');
   const selected =
     activeModule?.querySelector('[data-nav-selected]:not([hidden])') ||
@@ -169,7 +168,7 @@ function initNavigation() {
         module?.querySelectorAll('[data-nav-selected]').forEach((el) => el.removeAttribute('data-nav-selected'));
         destination.setAttribute('data-nav-selected', '');
       }
-      document.querySelectorAll('.tab-panel,.dock-btn').forEach((el) => el.classList.remove('active'));
+      document.querySelectorAll('.tab-panel.active,.dock-btn.active').forEach((el) => el.classList.remove('active'));
       target.classList.add('active');
       button.classList.add('active');
       refreshNavigation();
@@ -179,6 +178,7 @@ function initNavigation() {
       update();
       if (changed && !restoringRoute) animateViewEntry(target);
     }
+    if (target.id === 'tab-system' && !destination) document.dispatchEvent(new Event('vertex:system-section'));
     if (target.id === 'tab-chat')
       document.dispatchEvent(new CustomEvent('vertex:workspace', { detail: { keys: ['chat.channels'] } }));
     if (target.id === 'tab-home')
@@ -383,7 +383,6 @@ function initNavigation() {
   });
   window.addEventListener('popstate', restoreRoute);
   document.addEventListener('vertex:restore-route', restoreRoute);
-  document.addEventListener('vertex:departments', () => setTimeout(restoreRoute, 0));
   nav?.addEventListener('click', (event) => {
     const button = event.target.closest('.dock-btn');
     if (button) {
@@ -489,7 +488,6 @@ function initNavigation() {
     }
   });
   document.addEventListener('vertex:close-navigation', () => closeSidebarDrawer());
-  document.addEventListener('vertex:departments', () => queueMicrotask(refreshNavigation));
   closeSidebarDrawer();
   syncTopbarTitle();
   if (!history.state?.vertexRoute && !new URLSearchParams(location.search).has('panel'))

@@ -9,6 +9,11 @@ const root = path.resolve(__dirname, '..'),
 const release = require('./release-hash.cjs').releaseHash(root, files),
   manifest = JSON.parse(fs.readFileSync(path.join(out, 'release.json'), 'utf8'));
 if (manifest.release !== release) throw Error('Release manifest differs from source');
+if (
+  fs.readFileSync(path.join(out, manifest.prefix, 'console-sdk.js'), 'utf8') !==
+  require('./console-sdk.cjs').consoleSDK()
+)
+  throw Error('Stale Firebase SDK bundle');
 const modules = require('./console-modules.cjs').consoleModules(root);
 for (const file of modules) {
   const relative = 'compiled/' + path.relative(path.join(root, 'compiled'), file.path);
@@ -44,6 +49,13 @@ for (const file of ['index.html', 'customer-activate.html']) {
     if (map['/' + module] !== '/' + manifest.prefix + '/' + module) throw Error('Missing release import: ' + module);
 }
 const builtHTML = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+for (const lang of ['tr', 'en']) {
+  const expected = JSON.stringify(require(path.join(root, 'l10n', lang + '.js')).default);
+  const file = path.join(out, manifest.prefix, 'catalogs', lang + '.json');
+  if (fs.readFileSync(file, 'utf8') !== expected) throw Error('Stale translation catalog: ' + lang);
+}
+if (!builtHTML.includes(`name="vertex-catalogs" content="/${manifest.prefix}/catalogs/"`))
+  throw Error('Missing translation catalog URL');
 const workspacePreloads = Object.fromEntries(
   Object.entries(modules.workspacePreloads).map(([id, files]) => [
     id,
@@ -55,12 +67,15 @@ if (!builtHTML.includes(`name="vertex-workspace-preloads" content='${JSON.string
 const preloadURLs = modules.preloads.map((file) => '/' + manifest.prefix + '/' + file);
 if (!builtHTML.includes(`name="vertex-preloads" content='${JSON.stringify(preloadURLs)}'`))
   throw Error('Stale console preload manifest');
-for (const match of fs
-  .readFileSync(path.join(root, 'index.html'), 'utf8')
-  .matchAll(/<template data-fragment="([a-z/-]+)">\s*<\/template>/g)) {
-  const markup = fs.readFileSync(path.join(root, 'partials', match[1] + '.html'), 'utf8');
-  if (!builtHTML.includes(`<template data-fragment="${match[1]}" data-embedded-fragment="true">${markup}</template>`))
-    throw Error('Stale embedded fragment: ' + match[1]);
+if (!builtHTML.includes(`name="vertex-fragment-bundle" content="/${manifest.prefix}/fragments-{lang}.json"`))
+  throw Error('Missing localized markup bundle URL');
+for (const lang of ['tr', 'en']) {
+  const source = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const bundle = require('./localized-fragments.cjs').localizedFragments(root, source, lang);
+  const packed = fs.readFileSync(path.join(out, manifest.prefix, 'fragments-' + lang + '.json'), 'utf8');
+  if (packed !== JSON.stringify(bundle)) throw Error('Stale markup bundle: ' + lang);
+  for (const name of Object.keys(bundle.fragments))
+    if (!builtHTML.includes(`<template data-fragment="${name}">`)) throw Error('Missing fragment slot: ' + name);
 }
 
 console.log('Verified generated release ' + release);

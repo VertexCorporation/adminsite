@@ -344,17 +344,16 @@ export async function initWeeklyStarsPanel() {
   const epoch = ++weeklyLoadEpoch;
   const finishLoading = beginPanelLoading(container, skeletonFormField);
   try {
-    const { data } = await getWeeklyStarsFn({});
+    const [{ data }, candidates] = await Promise.all([
+      getWeeklyStarsFn({}),
+      loadWeeklyStarsDirectory(getVertexContributorsFn).then(
+        (directory) => ({ directory, directoryError: null }),
+        (directoryError) => ({ directory: [], directoryError }),
+      ),
+    ]);
     if (!data || !Array.isArray(data.history)) throw new Error('Invalid weekly stars result');
-    let directoryError = null;
-    let directory = [];
-    try {
-      directory = (await loadWeeklyStarsDirectory(getVertexContributorsFn)).sort((a, b) =>
-        a.name.localeCompare(b.name, getLang() === 'tr' ? 'tr' : 'en'),
-      );
-    } catch (error) {
-      directoryError = error;
-    }
+    const { directory, directoryError } = candidates;
+    directory.sort((a, b) => a.name.localeCompare(b.name, getLang() === 'tr' ? 'tr' : 'en'));
     if (epoch !== weeklyLoadEpoch) return;
     weeklyCache = data;
     weeklyDirectory = directory;

@@ -25,7 +25,7 @@ const server = http.createServer((req, res) => {
       const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
       const page = await context.newPage(), errors = [], sdk = [];
       page.on('pageerror', error => errors.push(error.message));
-      page.on('request', request => { if (request.url().includes('www.gstatic.com/firebasejs/')) sdk.push(request.url()); });
+      page.on('request', request => { if (request.url().includes('www.gstatic.com/firebasejs/') || new URL(request.url()).pathname.endsWith('/console-sdk.js')) sdk.push(request.url()); });
       await page.addInitScript(({ fixture, mode }) => {
         eval(fixture);
         if (window !== window.top) return;
@@ -48,12 +48,11 @@ const server = http.createServer((req, res) => {
       await page.route('**/*', route => {
         const url = new URL(route.request().url());
         if (url.origin === base) {
-          if (mode === 'startup-error' && url.pathname === '/') {
-            // Release markup is embedded: corrupt one inert template to exercise
-            // the same atomic bootstrap boundary before credentials are replayed.
-            const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8')
-              .replace('<template data-fragment="panels/models" data-embedded-fragment="true">', '$&<script>unexpected()</script>');
-            return route.fulfill({ contentType: 'text/html', body: html });
+          if (url.pathname.endsWith('/console-sdk.js')) return route.fulfill({ contentType: 'text/javascript', body: '' });
+          if (mode === 'startup-error' && /\/fragments-(tr|en)\.json$/.test(url.pathname)) {
+            const fragments = JSON.parse(fs.readFileSync(path.join(dist, url.pathname), 'utf8'));
+            fragments.fragments['panels/models'] += '<script>unexpected()</script>';
+            return route.fulfill({ contentType: 'application/json', body: JSON.stringify(fragments) });
           }
           return route.continue();
         }

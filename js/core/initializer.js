@@ -1,3 +1,4 @@
+import { loadScript } from './loadScript.js';
 import { translationsReady, translatePage } from '../lang.js';
 import { fetchFirebaseConfig } from './appConfig.js';
 
@@ -45,47 +46,11 @@ const observer = new MutationObserver(() => {
   }
 });
 observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-// Mobile networks can intermittently fail one of the Firebase CDN requests.
-// Retry the affected SDK asset once, instead of failing the whole console.
-const loadScriptOnce = (url) =>
-  new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    const timer = setTimeout(() => {
-      script.onload = script.onerror = null;
-      script.remove();
-      reject(new Error('SDK load timed out'));
-    }, 10000);
-    script.src = url;
-    script.async = true;
-    script.onload = () => {
-      clearTimeout(timer);
-      script.onload = script.onerror = null;
-      resolve();
-    };
-    script.onerror = () => {
-      clearTimeout(timer);
-      script.onload = script.onerror = null;
-      script.remove();
-      reject(new Error('SDK could not load'));
-    };
-    document.head.appendChild(script);
-  });
-const loadScript = async (url) => {
-  let lastError;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      await loadScriptOnce(url);
-      return;
-    } catch (error) {
-      lastError = error;
-      if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 400));
-    }
-  }
-  throw lastError;
-};
 // Public configuration can load alongside SDK bytes. Observe rejection immediately
 // so a slow SDK cannot turn a configuration failure into an unhandled promise.
 const configuration = (async () => {
+  const embedded = document.querySelector('meta[name="vertex-config"]')?.content;
+  if (embedded) return JSON.parse(embedded);
   let config;
   try {
     config = JSON.parse(sessionStorage.getItem('firebaseConfig'));
@@ -103,23 +68,32 @@ const configuration = (async () => {
   return config;
 })();
 void configuration.catch(() => {});
+// DOM references are safe after the fragments have mounted. Evaluate the UI
+// while the SDK is loading. Only startApp binds services and checks access.
+const application = import('../main.js');
+void application.catch(() => {});
 try {
   if (['localhost', '127.0.0.1'].includes(location.hostname)) self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
   startupStage = 'sdk-core';
-  await loadScript('https://www.gstatic.com/firebasejs/11.0.0/firebase-app-compat.js');
-  if (typeof firebase === 'undefined') throw new Error('Firebase core SDK unavailable');
-  startupStage = 'sdk-services';
-  await Promise.all(
-    ['auth', 'functions', 'app-check'].map((service) =>
-      loadScript(`https://www.gstatic.com/firebasejs/11.0.0/firebase-${service}-compat.js`),
-    ),
-  );
+  const bundledSDK = document.querySelector('meta[name="vertex-sdk"]');
+  if (bundledSDK) {
+    if (bundledSDK.dataset.loaded !== 'true') await loadScript(bundledSDK.content);
+  } else {
+    await loadScript('https://www.gstatic.com/firebasejs/11.0.0/firebase-app-compat.js');
+    if (typeof firebase === 'undefined') throw new Error('Firebase core SDK unavailable');
+    startupStage = 'sdk-services';
+    await Promise.all(
+      ['auth', 'functions', 'app-check'].map((service) =>
+        loadScript(`https://www.gstatic.com/firebasejs/11.0.0/firebase-${service}-compat.js`),
+      ),
+    );
+  }
   startupStage = 'configuration';
   const config = await configuration;
   if (typeof firebase.functions !== 'function') throw new Error('Firebase Functions SDK unavailable');
   // Keep feature module fetch/evaluation errors inside the bootstrap error boundary.
   startupStage = 'application';
-  const { startApp } = await import('../main.js');
+  const { startApp } = await application;
   if (!startupFailed) await startApp(config);
   startupStage = 'authentication';
 } catch (error) {

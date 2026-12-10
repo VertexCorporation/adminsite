@@ -26,7 +26,10 @@ export function initSystemSections() {
     attributions: 'system.attributions',
     export: 'catalog.transfer',
   };
+  let revision = 0;
   function render() {
+    revision++;
+    const active = system.classList.contains('active');
     const visible = Object.keys(sections).filter((key) =>
       sections[key].some((id) => {
         const card = document.getElementById(id);
@@ -56,7 +59,7 @@ export function initSystemSections() {
         const show = selectedIds.has(id);
         const changed = card.hidden;
         card.hidden = !show;
-        if (show && changed) {
+        if (active && show && changed) {
           card.classList.remove('workspace-enter');
           void card.offsetWidth;
           card.classList.add('workspace-enter');
@@ -72,14 +75,16 @@ export function initSystemSections() {
       else button.removeAttribute('aria-current');
     });
     system.dataset.activeSection = selected || '';
-    document.dispatchEvent(
-      new CustomEvent('vertex:workspace', {
-        detail: {
-          keys: (sections[selected] || []).map((id) => document.getElementById(id)?.dataset.panel).filter(Boolean),
-        },
-      }),
-    );
-    document.dispatchEvent(new CustomEvent('vertex:system-page', { detail: selected }));
+    if (active) {
+      document.dispatchEvent(
+        new CustomEvent('vertex:workspace', {
+          detail: {
+            keys: (sections[selected] || []).map((id) => document.getElementById(id)?.dataset.panel).filter(Boolean),
+          },
+        }),
+      );
+      document.dispatchEvent(new CustomEvent('vertex:system-page', { detail: selected }));
+    }
     nav.querySelectorAll('button').forEach(
       (button) =>
         (button.onclick = () => {
@@ -90,12 +95,15 @@ export function initSystemSections() {
     );
   }
   document.addEventListener('vertex:system-section', (event) => {
-    if (sections[event.detail]) {
-      selected = event.detail;
-      render();
-    }
+    if (sections[event.detail]) selected = event.detail;
+    render();
   });
   onLangChange(render);
-  document.addEventListener('vertex:departments', () => queueMicrotask(render));
+  document.addEventListener('vertex:departments', () => {
+    const before = revision;
+    queueMicrotask(() => {
+      if (revision === before) render();
+    });
+  });
   render();
 }

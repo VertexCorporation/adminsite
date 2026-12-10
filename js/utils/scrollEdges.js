@@ -44,49 +44,58 @@ const scrollable = (value) => /auto|scroll|overlay/.test(value);
 
 export function initScrollEdges() {
   const tracked = new Map();
-  const paint = (element) => {
-    if (!element.isConnected || element.matches(EXCLUDE)) return;
+  const measure = (element) => {
+    if (!element.isConnected || element.matches(EXCLUDE) || !element.getClientRects().length) return;
     const style = getComputedStyle(element);
-    const visible = element.getClientRects().length > 0 && element.clientWidth > 0 && element.clientHeight > 0;
-    const x = visible && scrollable(style.overflowX) && element.scrollWidth > element.clientWidth + 2;
-    const y = visible && scrollable(style.overflowY) && element.scrollHeight > element.clientHeight + 2;
-    const maxX = Math.max(0, element.scrollWidth - element.clientWidth);
-    // Chromium/Firefox use negative scrollLeft for RTL; the positive form
-    // used by older engines is handled too.
-    const physicalLeft =
-      style.direction === 'rtl'
-        ? element.scrollLeft <= 0
-          ? maxX + element.scrollLeft
-          : maxX - element.scrollLeft
-        : element.scrollLeft;
-    const left = x && physicalLeft > 2;
-    const right = x && physicalLeft < maxX - 2;
-    const top = y && element.scrollTop > 2;
-    const bottom = y && element.scrollTop + element.clientHeight < element.scrollHeight - 2;
-    element.classList.toggle('scroll-fog-x', !!x);
-    element.classList.toggle('scroll-fog', !!y);
-    element.dataset.fogLeft = String(!!left);
-    element.dataset.fogRight = String(!!right);
-    element.dataset.fogTop = String(!!top);
-    element.dataset.fogBottom = String(!!bottom);
+    const horizontal = scrollable(style.overflowX);
+    const vertical = scrollable(style.overflowY);
+    if (!horizontal && !vertical && !tracked.has(element) && !element.hasAttribute('data-scroll-fog')) return;
+    const width = element.clientWidth,
+      height = element.clientHeight;
+    const maxX = horizontal ? element.scrollWidth - width : 0;
+    const maxY = vertical ? element.scrollHeight - height : 0;
+    const x = width > 0 && maxX > 2,
+      y = height > 0 && maxY > 2;
+    const left = element.scrollLeft,
+      top = element.scrollTop;
+    const physicalLeft = style.direction === 'rtl' ? (left <= 0 ? maxX + left : maxX - left) : left;
+    return {
+      element,
+      x,
+      y,
+      fogLeft: x && physicalLeft > 2,
+      fogRight: x && physicalLeft < maxX - 2,
+      fogTop: y && top > 2,
+      fogBottom: y && top < maxY - 2,
+    };
   };
-  const resize = new ResizeObserver((entries) => entries.forEach(({ target }) => paint(target)));
+  const paint = (state) => {
+    if (!state) return;
+    const { element, x, y } = state;
+    element.classList.toggle('scroll-fog-x', x);
+    element.classList.toggle('scroll-fog', y);
+    for (const key of ['fogLeft', 'fogRight', 'fogTop', 'fogBottom']) {
+      const value = String(state[key]);
+      if (element.dataset[key] !== value) element.dataset[key] = value;
+    }
+  };
+  const resize = new ResizeObserver((entries) => entries.map(({ target }) => measure(target)).forEach(paint));
   let frame = null;
   const scan = () => {
     frame = null;
     const candidates = document.querySelectorAll(SELECTOR + ',' + DISCOVER);
-    for (const element of candidates) {
-      if (element.matches(EXCLUDE)) continue;
-      const style = getComputedStyle(element);
-      if (!element.hasAttribute('data-scroll-fog') && !scrollable(style.overflowX) && !scrollable(style.overflowY))
-        continue;
+    // Finish geometry reads before changing any mask classes or attributes.
+    const states = Array.from(candidates, measure);
+    for (const state of states) {
+      if (!state) continue;
+      const { element } = state;
       if (!tracked.has(element)) {
-        const handler = () => paint(element);
+        const handler = () => paint(measure(element));
         tracked.set(element, handler);
         element.addEventListener('scroll', handler, { passive: true });
         resize.observe(element);
       }
-      paint(element);
+      paint(state);
     }
     for (const [element, handler] of tracked) {
       if (element.isConnected) continue;
@@ -117,5 +126,5 @@ export function initScrollEdges() {
   window.addEventListener('resize', schedule, { passive: true });
   document.addEventListener('vertex:workspace', schedule);
   document.addEventListener('vertex:theme', schedule);
-  scan();
+  schedule();
 }

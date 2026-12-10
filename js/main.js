@@ -14,7 +14,7 @@ import { initShell, refreshNavigation, closePopover, closeDrawer, closeModal } f
 import { deploymentCapabilities } from './core/deployment-capabilities.js';
 import { initFirebase, auth, db, consolePeopleCall } from './core/firebase.js';
 import * as dom from './utils/dom.js';
-import { userErrorMessage, showToast, __, getLang, setLang, translatePage, onLangChange } from './utils/ui.js';
+import { userErrorMessage, showToast, __, getLang, setLang, onLangChange } from './utils/ui.js';
 
 // Import module initializers
 import {
@@ -175,7 +175,7 @@ export function startApp(firebaseConfig) {
       const keys = event.detail?.keys || [];
       if (event.detail?.featuresReady) return;
       const serial = ++preparation;
-      if (features.ready(keys)) return;
+      if (features.ready(keys, event.detail?.action)) return;
       event.stopImmediatePropagation();
       const token = captureSession();
       const panel = document.querySelector('.tab-panel.active');
@@ -186,7 +186,7 @@ export function startApp(firebaseConfig) {
         panel.setAttribute('aria-busy', 'true');
       }
       void features
-        .ensure(keys)
+        .ensure(keys, event.detail?.action)
         .then(() => {
           if (serial !== preparation || !sessionIsCurrent(token)) return;
           applyChipVisibility();
@@ -321,6 +321,7 @@ export function startApp(firebaseConfig) {
                   renderProfile(user, access.isCore, access.departments, true);
                   updateHome(user, access.isCore, access.departments);
                   document.dispatchEvent(new CustomEvent('vertex:departments', { detail: access.departments }));
+                  document.dispatchEvent(new Event('vertex:restore-route'));
                 } catch (error) {
                   if (epoch === authEpoch && error.code === 'functions/permission-denied') auth.signOut();
                 }
@@ -464,7 +465,6 @@ export function startApp(firebaseConfig) {
 
   dom.logoutBtn.addEventListener('click', () => auth.signOut());
 
-  translatePage();
   document.getElementById('lang-indicator').textContent = __('lang.name');
   onLangChange(() => {
     document.getElementById('lang-indicator').textContent = __('lang.name');

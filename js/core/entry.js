@@ -1,3 +1,4 @@
+import { loadScript } from './loadScript.js';
 import tr from '../../l10n/tr/common.js';
 import en from '../../l10n/en/common.js';
 import trIndex from '../../l10n/tr/ui-index.js';
@@ -21,7 +22,12 @@ try {
 } catch {
   returning = true; // Preserve automatic session recovery when storage is restricted.
 }
-const messages = lang === 'en' ? { ...en, ...enIndex } : { ...tr, ...trIndex };
+const messages =
+  typeof COMPILED_LOGIN !== 'undefined' && COMPILED_LOGIN
+    ? LOGIN_COPY[lang]
+    : lang === 'en'
+      ? { ...en, ...enIndex }
+      : { ...tr, ...trIndex };
 document.documentElement.lang = lang;
 document.title = messages['page.title'];
 for (const node of login.querySelectorAll('[data-i18n]')) node.textContent = messages[node.dataset.i18n];
@@ -92,29 +98,64 @@ function startConsole(blocking = false) {
   if (!loader.isConnected) document.body.append(loader);
   // Preparing while someone types must not cover or replace the sign-in form.
   loader.hidden = !blocking;
-  // Fetch SDK bytes alongside the console, without executing them or starting
-  // Auth/App Check until the existing initializer reaches those stages.
-  for (const service of ['app', 'auth', 'functions', 'app-check']) {
-    const link = document.createElement('link');
-    link.rel = 'preload';
-    link.as = 'script';
-    link.href = `https://www.gstatic.com/firebasejs/11.0.0/firebase-${service}-compat.js`;
-    document.head.append(link);
+  // The bundled SDK can register its services during markup preparation.
+  // Authentication and all protected calls still start in the initializer.
+  const sdk = document.querySelector('meta[name="vertex-sdk"]');
+  const sdkReady =
+    sdk &&
+    loadScript(sdk.content).then(() => {
+      sdk.dataset.loaded = 'true';
+    });
+  if (!sdk) {
+    for (const service of ['app', 'auth', 'functions', 'app-check']) {
+      const link = document.createElement('link');
+      link.rel = 'preload';
+      link.as = 'script';
+      link.href = `https://www.gstatic.com/firebasejs/11.0.0/firebase-${service}-compat.js`;
+      document.head.append(link);
+    }
   }
   // Download and parse modules while the private stylesheet loads. Preload
   // does not evaluate feature modules before their HTML has been mounted.
+  const catalogRoot = document.querySelector('meta[name="vertex-catalogs"]')?.content;
+  const fragmentBundle = document.querySelector('meta[name="vertex-fragment-bundle"]')?.content;
+  for (const url of [
+    catalogRoot && new URL(lang + '.json', new URL(catalogRoot, location.href)),
+    fragmentBundle?.replace('{lang}', lang),
+  ]) {
+    if (!url) continue;
+    const preload = document.createElement('link');
+    preload.rel = 'preload';
+    preload.as = 'fetch';
+    preload.crossOrigin = 'anonymous';
+    preload.href = url;
+    document.head.append(preload);
+  }
   const preloadManifest = document.querySelector('meta[name="vertex-preloads"]')?.content;
   const modules = preloadManifest ? JSON.parse(preloadManifest) : ['./bootstrap.js', './initializer.js', '../main.js'];
   if (blocking) {
-    const panel = new URLSearchParams(location.search).get('panel') || '';
-    const feature =
-      panel.startsWith('origin.') || panel === 'models.origin'
-        ? 'origin'
-        : panel === 'legal.documents'
-          ? 'legal'
-          : null;
+    const params = new URLSearchParams(location.search);
+    const panel = params.get('panel') || '';
+    const action = params.get('view');
+    let feature;
+    if (panel.startsWith('origin.') || panel === 'models.origin') feature = 'origin';
+    if (panel === 'models.library' || panel === 'models.manage') feature = 'models';
+    if (panel.startsWith('subscriptions.')) feature = 'subscriptions';
+    if (panel === 'legal.documents') feature = 'legal';
+    if (panel === 'users.statistics' || panel === 'users.directory') feature = 'directory';
+    if (panel === 'system.teamLog') {
+      if (action === 'stars' || action === 'chefs') feature = 'teamCards';
+      if (action === 'honor') feature = 'siteTeam';
+    }
     const workspaceManifest = document.querySelector('meta[name="vertex-workspace-preloads"]')?.content;
-    if (feature && workspaceManifest) modules.push(...(JSON.parse(workspaceManifest)[feature] || []));
+    if (feature && workspaceManifest) {
+      const manifest = JSON.parse(workspaceManifest);
+      const dependencies = new Set(manifest[feature] || []);
+      if (panel === 'subscriptions.assign') {
+        for (const file of manifest.origin || []) dependencies.add(file);
+      }
+      modules.push(...dependencies);
+    }
   }
   for (const module of modules) {
     const link = document.createElement('link');
@@ -122,8 +163,8 @@ function startConsole(blocking = false) {
     link.href = new URL(module, bootstrapURL).href;
     document.head.append(link);
   }
-  startup = loadStyles()
-    .then(() => import(bootstrapURL.href))
+  startup = Promise.all([loadStyles(), import(bootstrapURL.href), sdkReady])
+    .then(([, bootstrap]) => bootstrap.initializeConsole())
     .then(() => {
       if (document.documentElement.dataset.startupFailed === 'true') throw new Error('Console startup failed');
       ready = true;

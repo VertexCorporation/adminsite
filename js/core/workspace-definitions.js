@@ -9,19 +9,19 @@ export const workspaceDefinitions = [
   { id: 'events', scopes: ['events.'], load: () => import('../modules/events.js'), init: 'initEventsModule' },
   {
     id: 'directory',
-    scopes: ['users.directory'],
+    scopes: ['users.directory', 'users.status', 'users.statistics'],
     load: () => import('../modules/directory.js'),
     init: 'initDirectoryModule',
   },
   {
     id: 'people',
-    scopes: ['users.', 'contributors.list'],
+    scopes: ['contributors.users', 'contributors.vertexStatus'],
     load: () => import('../modules/people.js'),
     init: 'initPeopleModule',
   },
   {
     id: 'account-deletion',
-    scopes: ['users.'],
+    scopes: ['users.status', 'users.deleteAccount'],
     load: () => import('../modules/accountDeletion.js'),
     init: 'initAccountDeletionModule',
   },
@@ -66,12 +66,14 @@ export const workspaceDefinitions = [
   { id: 'chat', scopes: ['chat.channels'], load: () => import('../modules/consoleChat.js'), init: 'initConsoleChat' },
   {
     id: 'site-team',
+    actions: ['honor'],
     scopes: ['system.teamLog'],
     load: () => import('../modules/siteTeam.js'),
     init: 'initSiteTeamPanel',
   },
   {
     id: 'team-cards',
+    actions: ['stars', 'chefs'],
     scopes: ['system.teamLog'],
     load: () => import('../modules/teamCards.js'),
     init: 'initTeamCardsPanel',

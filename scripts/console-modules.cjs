@@ -5,6 +5,7 @@ function consoleModules(root) {
   const result = buildSync({
     absWorkingDir: root,
     metafile: true,
+    define: { SPLIT_CATALOGS: 'true' },
     entryPoints: ['js/core/bootstrap.js', 'js/core/initializer.js', 'js/main.js'].map((file) => path.join(root, file)),
     outbase: root,
     outdir: path.join(root, 'compiled'),
@@ -31,7 +32,7 @@ function consoleModules(root) {
   // The slowest deep links can fetch their controller while Auth starts.
   // Keep this list small so ordinary startup does not fetch unrelated tools.
   files.workspacePreloads = {};
-  for (const id of ['origin', 'legal']) {
+  for (const id of ['origin', 'legal', 'directory', 'teamCards', 'siteTeam', 'models', 'subscriptions']) {
     const output = Object.keys(outputs).find((name) => outputs[name].entryPoint === `js/modules/${id}.js`);
     if (!output) throw Error(`Missing deferred workspace bundle: ${id}`);
     visit(output);

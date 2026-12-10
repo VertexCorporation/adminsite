@@ -38,20 +38,20 @@ export function monday(day = today()) {
 export function days(week) {
   return Array.from({ length: 7 }, (_, i) => addDays(week, i));
 }
-export function taskInWeek(task, week) {
-  const end = addDays(week, 6);
+export function taskInWeek(task, week, end = addDays(week, 6)) {
   return [task.createdDate, task.completedDate].some((day) => day && day >= week && day <= end);
 }
 export function weekSummary(data, week) {
-  const entries = data.entries.filter((entry) => entry.date >= week && entry.date <= addDays(week, 6));
-  const tasks = data.tasks.filter((task) => taskInWeek(task, week));
+  const end = addDays(week, 6);
+  const entries = data.entries.filter((entry) => entry.date >= week && entry.date <= end);
+  const tasks = data.tasks.filter((task) => taskInWeek(task, week, end));
   return {
     entries,
     tasks,
     reported: entries.filter((entry) => entry.status !== 'noreport').length,
     work: entries.filter((entry) => entry.status === 'done').length,
-    created: tasks.filter((task) => task.createdDate >= week && task.createdDate <= addDays(week, 6)).length,
-    completed: tasks.filter((task) => task.completedDate >= week && task.completedDate <= addDays(week, 6)).length,
+    created: tasks.filter((task) => task.createdDate >= week && task.createdDate <= end).length,
+    completed: tasks.filter((task) => task.completedDate >= week && task.completedDate <= end).length,
   };
 }
 export const reportViews = ['overview', 'daily', 'people', 'tasks', 'weekly'];

@@ -1,7 +1,14 @@
+import { translateElements } from './core/translateElements.js';
 import tr from '../l10n/tr.js';
 import en from '../l10n/en.js';
 
-const LANG = { tr, en };
+const LANG = typeof SPLIT_CATALOGS !== 'undefined' && SPLIT_CATALOGS ? {} : { tr, en };
+async function loadCatalog(lang) {
+  const base = document.querySelector('meta[name="vertex-catalogs"]').content;
+  const response = await fetch(new URL(lang + '.json', new URL(base, location.href)));
+  if (!response.ok) throw new Error('Console translation download failed');
+  LANG[lang] = await response.json();
+}
 
 const supportedLang = (lang) => lang === 'tr' || lang === 'en';
 let currentLang = 'tr';
@@ -27,8 +34,13 @@ window.__ = __;
 export function getLang() {
   return currentLang;
 }
-export function setLang(lang) {
-  currentLang = supportedLang(lang) ? lang : 'tr';
+let requestedLanguage;
+export async function setLang(lang) {
+  const next = supportedLang(lang) ? lang : 'tr';
+  requestedLanguage = next;
+  if (!LANG[next]) await loadCatalog(next);
+  if (requestedLanguage !== next) return;
+  currentLang = next;
   try {
     localStorage.setItem('siteLang', currentLang);
   } catch {
@@ -57,25 +69,13 @@ function dispatchLangChange() {
 let lastTranslatedTitle;
 export function translatePage() {
   document.documentElement.lang = currentLang;
-  document.querySelectorAll('[data-i18n]').forEach((el) => {
-    if (el.tagName === 'TITLE' || el.tagName === 'META') return;
-    const translation = __(el.getAttribute('data-i18n'));
-    if (el.tagName === 'OPTGROUP') el.label = translation;
-    else if (translation.includes('<')) el.innerHTML = translation;
-    else el.textContent = translation;
-  });
-  for (const attribute of ['placeholder', 'title', 'value', 'aria-label', 'alt']) {
-    document.querySelectorAll(`[data-i18n-${attribute}]`).forEach((el) => {
-      el.setAttribute(attribute, __(el.getAttribute(`data-i18n-${attribute}`)));
-      if (attribute === 'value') el.value = __(el.getAttribute(`data-i18n-${attribute}`));
-    });
-  }
+  translateElements(document, __);
   const titleKey = document.querySelector('title')?.getAttribute('data-i18n');
   // A page controller may own the title. Do not overwrite its dynamic title.
   if (
     titleKey &&
     ((lastTranslatedTitle === undefined &&
-      (!document.title || ['tr', 'en'].some((lang) => document.title === LANG[lang][titleKey]))) ||
+      (!document.title || ['tr', 'en'].some((lang) => document.title === LANG[lang]?.[titleKey]))) ||
       document.title === lastTranslatedTitle)
   ) {
     document.title = __(titleKey);
@@ -86,10 +86,15 @@ export function translatePage() {
   document.documentElement.dataset.translationReady = 'true';
 }
 // No Firebase, configuration, authentication or feature-module dependency here.
-export const translationsReady = new Promise((resolve) => {
-  const ready = () => {
-    translatePage();
-    resolve();
+export const translationsReady = new Promise((resolve, reject) => {
+  const ready = async () => {
+    try {
+      if (!LANG[currentLang]) await loadCatalog(currentLang);
+      translatePage();
+      resolve();
+    } catch (error) {
+      reject(error);
+    }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready, { once: true });
   else ready();
