@@ -1,8 +1,29 @@
 'use strict';
 const path = require('node:path');
-const { buildSync } = require('esbuild');
-function consoleModules(root) {
-  const result = buildSync({
+const { build } = require('esbuild');
+
+// Every deferred controller runs after main has been evaluated. Express that
+// dependency in the production graph so esbuild can keep main's shared code
+// together instead of emitting a chunk per combination of consumers.
+const workspaceBundles = {
+  name: 'workspace-bundles',
+  setup(builder) {
+    builder.onResolve({ filter: /\.js$/ }, (args) => {
+      if (args.kind !== 'dynamic-import') return;
+      const file = path.resolve(args.resolveDir, args.path);
+      const relative = path.relative(builder.initialOptions.absWorkingDir, file).split(path.sep).join('/');
+      if (!relative.startsWith('js/modules/') && relative !== 'js/services/legalMarkdown.js') return;
+      return { path: file, namespace: 'workspace' };
+    });
+    builder.onLoad({ filter: /.*/, namespace: 'workspace' }, ({ path: file }) => ({
+      resolveDir: builder.initialOptions.absWorkingDir,
+      contents: `import './js/main.js'; export * from ${JSON.stringify(file)};`,
+    }));
+  },
+};
+async function consoleModules(root) {
+  const result = await build({
+    plugins: [workspaceBundles],
     absWorkingDir: root,
     metafile: true,
     define: { SPLIT_CATALOGS: 'true' },
@@ -33,7 +54,9 @@ function consoleModules(root) {
   // Keep this list small so ordinary startup does not fetch unrelated tools.
   files.workspacePreloads = {};
   for (const id of ['origin', 'legal', 'directory', 'teamCards', 'siteTeam', 'models', 'subscriptions']) {
-    const output = Object.keys(outputs).find((name) => outputs[name].entryPoint === `js/modules/${id}.js`);
+    const output = Object.keys(outputs).find(
+      (name) => outputs[name].entryPoint === 'workspace:' + path.join(root, 'js/modules', id + '.js'),
+    );
     if (!output) throw Error(`Missing deferred workspace bundle: ${id}`);
     visit(output);
     files.workspacePreloads[id] = [...visited].filter((name) => !files.preloads.includes(name));

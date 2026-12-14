@@ -47,108 +47,120 @@ for (const lang of ['tr', 'en']) {
   fs.writeFileSync(path.join(catalogDir, lang + '.json'), JSON.stringify(dictionary));
 }
 const compiled = {};
-const modules = require('./console-modules.cjs').consoleModules(root);
-for (const file of modules) {
-  const relative = path.relative(path.join(root, 'compiled'), file.path);
-  const target = path.join(out, prefix, 'compiled', relative);
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.writeFileSync(target, file.contents);
-  compiled['compiled/' + relative] = crypto.createHash('sha256').update(file.contents).digest('hex');
-}
-html = html.replace(/(<template id="console-styles">)([\s\S]*?)(<\/template>)/, (_, open, content, close) => {
-  const optional = content.replace(/<link rel="stylesheet" href="css\/[^\"]+"\s*\/>/g, '');
-  return open + optional + `<link rel="stylesheet" href="/${prefix}/console.css" />` + close;
-});
-const loginCopy = require('./login-copy.cjs');
-const copy = loginCopy(root);
-const escape = (value) =>
-  String(value).replace(
-    /[&<>"']/g,
-    (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char],
-  );
-html = html.replace(/(<(title|h1|span)\b[^>]*data-i18n="([^"]+)"[^>]*>)(<\/\2>)/g, (match, open, tag, key, close) =>
-  copy[key] ? open + escape(copy[key]) + close : match,
-);
-html = html.replace(/<(input|div)\b[^>]*>/g, (tag) => {
-  for (const attribute of ['aria-label', 'placeholder']) {
-    const key = tag.match(new RegExp('data-i18n-' + attribute + '="([^"]+)"'))?.[1];
-    if (key && copy[key])
-      tag = tag.replace(new RegExp('(?<![\\w-])' + attribute + '=""'), attribute + '="' + escape(copy[key]) + '"');
+async function finishRelease() {
+  const modules = await require('./console-modules.cjs').consoleModules(root);
+  for (const file of modules) {
+    const relative = path.relative(path.join(root, 'compiled'), file.path);
+    const target = path.join(out, prefix, 'compiled', relative);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, file.contents);
+    compiled['compiled/' + relative] = crypto.createHash('sha256').update(file.contents).digest('hex');
   }
-  return tag;
-});
-const criticalCSS = buildSync({
-  entryPoints: [path.join(root, 'css/login.css')],
-  bundle: true,
-  minify: true,
-  write: false,
-}).outputFiles[0].text;
-// No stylesheet request chain delays the sign-in surface's first paint.
-html = html.replace('<link rel="stylesheet" href="css/login.css" />', `<style>${criticalCSS}</style>`);
-// Only ship the text used before the private console starts. Derive form keys
-// from its markup so new sign-in controls automatically join both locales.
-const loginMarkup = html.match(/<div id="login-container"[\s\S]*?<div id="admin-panel"/)?.[0];
-if (!loginMarkup) throw Error('Missing login markup');
-const loginKeys = new Set([
-  ...Array.from(loginMarkup.matchAll(/data-i18n(?:-[a-z-]+)?="([^"]+)"/g), (match) => match[1]),
-  'page.title',
-  'init.error',
-  'init.retry',
-  'common.retry',
-]);
-function entryCopy(dictionary) {
-  return Object.fromEntries(
-    [...loginKeys].map((key) => {
-      if (typeof dictionary[key] !== 'string') throw Error('Missing login translation: ' + key);
-      return [key, dictionary[key]];
-    }),
+  html = html.replace(/(<template id="console-styles">)([\s\S]*?)(<\/template>)/, (_, open, content, close) => {
+    const optional = content.replace(/<link rel="stylesheet" href="css\/[^\"]+"\s*\/>/g, '');
+    return open + optional + `<link rel="stylesheet" href="/${prefix}/console.css" />` + close;
+  });
+  const loginCopy = require('./login-copy.cjs');
+  const copy = loginCopy(root);
+  const escape = (value) =>
+    String(value).replace(
+      /[&<>"']/g,
+      (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char],
+    );
+  html = html.replace(/(<(title|h1|span)\b[^>]*data-i18n="([^"]+)"[^>]*>)(<\/\2>)/g, (match, open, tag, key, close) =>
+    copy[key] ? open + escape(copy[key]) + close : match,
   );
+  html = html.replace(/<(input|div)\b[^>]*>/g, (tag) => {
+    for (const attribute of ['aria-label', 'placeholder']) {
+      const key = tag.match(new RegExp('data-i18n-' + attribute + '="([^"]+)"'))?.[1];
+      if (key && copy[key])
+        tag = tag.replace(new RegExp('(?<![\\w-])' + attribute + '=""'), attribute + '="' + escape(copy[key]) + '"');
+    }
+    return tag;
+  });
+  const criticalCSS = buildSync({
+    entryPoints: [path.join(root, 'css/login.css')],
+    bundle: true,
+    minify: true,
+    write: false,
+  }).outputFiles[0].text;
+  // No stylesheet request chain delays the sign-in surface's first paint.
+  html = html.replace('<link rel="stylesheet" href="css/login.css" />', `<style>${criticalCSS}</style>`);
+  // Only ship the text used before the private console starts. Derive form keys
+  // from its markup so new sign-in controls automatically join both locales.
+  const loginMarkup = html.match(/<div id="login-container"[\s\S]*?<div id="admin-panel"/)?.[0];
+  if (!loginMarkup) throw Error('Missing login markup');
+  const loginKeys = new Set([
+    ...Array.from(loginMarkup.matchAll(/data-i18n(?:-[a-z-]+)?="([^"]+)"/g), (match) => match[1]),
+    'page.title',
+    'init.error',
+    'init.retry',
+    'common.retry',
+  ]);
+  function entryCopy(dictionary) {
+    return Object.fromEntries(
+      [...loginKeys].map((key) => {
+        if (typeof dictionary[key] !== 'string') throw Error('Missing login translation: ' + key);
+        return [key, dictionary[key]];
+      }),
+    );
+  }
+  const loginEntry = buildSync({
+    entryPoints: [path.join(root, 'js/core/entry.js')],
+    bundle: true,
+    minify: true,
+    format: 'esm',
+    write: false,
+    define: {
+      'import.meta.url': 'entryModuleURL',
+      COMPILED_LOGIN: 'true',
+      LOGIN_COPY: JSON.stringify({ tr: entryCopy(copy), en: entryCopy(loginCopy(root, 'en')) }),
+    },
+    banner: { js: "const entryModuleURL = new URL('./js/core/entry.js', import.meta.url).href;" },
+  }).outputFiles[0].text;
+  html = html.replace(
+    '<script type="module" src="js/core/entry.js"></script>',
+    () => '<script type="module">' + loginEntry.replace(/<\/script/gi, '<\\/script') + '</script>',
+  );
+  const imports = {};
+  for (const file of files.filter((file) => file.endsWith('.js'))) imports['/' + file] = '/' + prefix + '/' + file;
+  const preloadURLs = modules.preloads.map((file) => '/' + prefix + '/' + file);
+  const workspacePreloads = Object.fromEntries(
+    Object.entries(modules.workspacePreloads).map(([id, files]) => [
+      id,
+      files.map((file) => '/' + prefix + '/' + file),
+    ]),
+  );
+  const publicConfig = escape(
+    JSON.stringify(JSON.parse(fs.readFileSync(path.join(root, 'firebase-config.json'), 'utf8'))),
+  );
+  const manifest = `<meta name="vertex-catalogs" content="/${prefix}/catalogs/"><meta name="vertex-config" content="${publicConfig}"><meta name="vertex-sdk" content="/${prefix}/console-sdk.js"><meta name="vertex-workspace-preloads" content='${JSON.stringify(workspacePreloads)}'><meta name="vertex-preloads" content='${JSON.stringify(preloadURLs)}'><meta name="vertex-release" content="${release}"><meta name="vertex-bootstrap" content="/${prefix}/compiled/js/core/bootstrap.js"><meta name="vertex-fragments" content="/${prefix}/partials/"><script type="importmap">${JSON.stringify({ imports })}</script>`;
+  html = html
+    .replace('</head>', manifest + '</head>')
+    .replace(/(src|href)="((?:js|css)\/[^"?]+)(?:\?[^" ]*)?"/g, (_, attr, file) => `${attr}="${prefix}/${file}"`);
+  // Keep the public entry small. A returning session fetches the immutable
+  // workspace markup in parallel with the console code and its stylesheet.
+  for (const lang of ['tr', 'en']) {
+    const bundle = require('./localized-fragments.cjs').localizedFragments(root, html, lang);
+    fs.writeFileSync(path.join(out, prefix, 'fragments-' + lang + '.json'), JSON.stringify(bundle));
+  }
+  html = html.replace(
+    '</head>',
+    `<meta name="vertex-fragment-bundle" content="/${prefix}/fragments-{lang}.json"></head>`,
+  );
+  fs.writeFileSync(path.join(out, 'index.html'), html);
+  let activation = fs.readFileSync(path.join(root, 'customer-activate.html'), 'utf8');
+  activation = activation
+    .replace('</head>', manifest + '</head>')
+    .replace(/(src|href)="((?:js|css)\/[^"?]+)(?:\?[^" ]*)?"/g, (_, attr, file) => `${attr}="${prefix}/${file}"`);
+  fs.writeFileSync(path.join(out, 'customer-activate.html'), activation);
+  fs.writeFileSync(
+    path.join(out, 'release.json'),
+    JSON.stringify({ release, files, prefix, compiled }, null, 2) + '\n',
+  );
+  console.log('Built release ' + release + ' in dist/');
 }
-const loginEntry = buildSync({
-  entryPoints: [path.join(root, 'js/core/entry.js')],
-  bundle: true,
-  minify: true,
-  format: 'esm',
-  write: false,
-  define: {
-    'import.meta.url': 'entryModuleURL',
-    COMPILED_LOGIN: 'true',
-    LOGIN_COPY: JSON.stringify({ tr: entryCopy(copy), en: entryCopy(loginCopy(root, 'en')) }),
-  },
-  banner: { js: "const entryModuleURL = new URL('./js/core/entry.js', import.meta.url).href;" },
-}).outputFiles[0].text;
-html = html.replace(
-  '<script type="module" src="js/core/entry.js"></script>',
-  () => '<script type="module">' + loginEntry.replace(/<\/script/gi, '<\\/script') + '</script>',
-);
-const imports = {};
-for (const file of files.filter((file) => file.endsWith('.js'))) imports['/' + file] = '/' + prefix + '/' + file;
-const preloadURLs = modules.preloads.map((file) => '/' + prefix + '/' + file);
-const workspacePreloads = Object.fromEntries(
-  Object.entries(modules.workspacePreloads).map(([id, files]) => [id, files.map((file) => '/' + prefix + '/' + file)]),
-);
-const publicConfig = escape(
-  JSON.stringify(JSON.parse(fs.readFileSync(path.join(root, 'firebase-config.json'), 'utf8'))),
-);
-const manifest = `<meta name="vertex-catalogs" content="/${prefix}/catalogs/"><meta name="vertex-config" content="${publicConfig}"><meta name="vertex-sdk" content="/${prefix}/console-sdk.js"><meta name="vertex-workspace-preloads" content='${JSON.stringify(workspacePreloads)}'><meta name="vertex-preloads" content='${JSON.stringify(preloadURLs)}'><meta name="vertex-release" content="${release}"><meta name="vertex-bootstrap" content="/${prefix}/compiled/js/core/bootstrap.js"><meta name="vertex-fragments" content="/${prefix}/partials/"><script type="importmap">${JSON.stringify({ imports })}</script>`;
-html = html
-  .replace('</head>', manifest + '</head>')
-  .replace(/(src|href)="((?:js|css)\/[^"?]+)(?:\?[^" ]*)?"/g, (_, attr, file) => `${attr}="${prefix}/${file}"`);
-// Keep the public entry small. A returning session fetches the immutable
-// workspace markup in parallel with the console code and its stylesheet.
-for (const lang of ['tr', 'en']) {
-  const bundle = require('./localized-fragments.cjs').localizedFragments(root, html, lang);
-  fs.writeFileSync(path.join(out, prefix, 'fragments-' + lang + '.json'), JSON.stringify(bundle));
-}
-html = html.replace(
-  '</head>',
-  `<meta name="vertex-fragment-bundle" content="/${prefix}/fragments-{lang}.json"></head>`,
-);
-fs.writeFileSync(path.join(out, 'index.html'), html);
-let activation = fs.readFileSync(path.join(root, 'customer-activate.html'), 'utf8');
-activation = activation
-  .replace('</head>', manifest + '</head>')
-  .replace(/(src|href)="((?:js|css)\/[^"?]+)(?:\?[^" ]*)?"/g, (_, attr, file) => `${attr}="${prefix}/${file}"`);
-fs.writeFileSync(path.join(out, 'customer-activate.html'), activation);
-fs.writeFileSync(path.join(out, 'release.json'), JSON.stringify({ release, files, prefix, compiled }, null, 2) + '\n');
-console.log('Built release ' + release + ' in dist/');
+finishRelease().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
