@@ -64,6 +64,12 @@ function expandModule(module, expanded) {
   const submenu = module.querySelector('.sidebar-submenu');
   if (!submenu) return;
   if (!expanded && submenu.contains(document.activeElement)) module.querySelector('.dock-btn').focus();
+  if (
+    module.classList.contains('expanded') === expanded &&
+    submenu.inert === !expanded &&
+    module.querySelector('.dock-btn').getAttribute('aria-expanded') === String(expanded)
+  )
+    return;
   module.classList.toggle('expanded', expanded);
   module.querySelector('.dock-btn').setAttribute('aria-expanded', String(expanded));
   submenu.inert = !expanded;
@@ -121,15 +127,17 @@ export function refreshNavigation() {
 function syncMobileDock() {
   // Reserve More, then fit 44px touch targets, 4px gaps and the dock's
   // padding/border inside the viewport's 12px side margins.
-  const capacity = Math.max(1, Math.floor((document.documentElement.clientWidth - 34) / 48) - 1);
+  const capacity = Math.max(1, Math.floor((window.innerWidth - 34) / 48) - 1);
   let visible = 0;
   document.querySelectorAll('[data-mobile-tab]').forEach((button) => {
     const source = document.querySelector(`.dock-btn[data-target="${button.dataset.mobileTab}"]`);
     const allowed = source && source.style.display !== 'none' && !source.closest('.nav-module')?.hidden;
-    button.hidden = !allowed || visible >= capacity;
+    button.toggleAttribute('hidden', !allowed || visible >= capacity);
     if (allowed && !button.hidden) visible++;
-    button.setAttribute('aria-current', source?.classList.contains('active') ? 'page' : 'false');
-    button.setAttribute('aria-label', source?.textContent.trim() || '');
+    const current = source?.classList.contains('active') ? 'page' : 'false';
+    const label = source?.textContent.trim() || '';
+    if (button.getAttribute('aria-current') !== current) button.setAttribute('aria-current', current);
+    if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
   });
 }
 
@@ -346,7 +354,7 @@ function initNavigation() {
       route.panel = 'system.teamLog';
       route.action = 'honor';
     }
-    if (route.panel === 'home' || route.panel === 'chat') {
+    if (route.panel === 'home' || route.panel === 'chat' || route.panel === 'profile') {
       const tabButton = document.querySelector('.dock-btn[data-target="tab-' + route.panel + '"]');
       if (tabButton) {
         restoringRoute = true;
