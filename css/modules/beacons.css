@@ -24,6 +24,10 @@
   text-align: right;
 }
 @media (max-width: 1023px) {
+  /* Keep the organization section in place while the first result loads. */
+  #beacon-admin-list {
+    min-block-size: calc(2 * var(--space-7) + 1lh);
+  }
   .beacon-table-head {
     display: none;
   }
