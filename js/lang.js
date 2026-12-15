@@ -19,7 +19,10 @@ async function loadCatalog(lang, initial = false) {
 }
 
 function completeCatalog(lang) {
-  if (!pending.has(lang)) pending.set(lang, loadCatalog(lang).finally(() => pending.delete(lang)));
+  if (!pending.has(lang)) {
+    const request = loadCatalog(lang).finally(() => pending.delete(lang));
+    pending.set(lang, request);
+  }
   return pending.get(lang);
 }
 
@@ -90,7 +93,8 @@ let lastTranslatedTitle;
 export function translatePage() {
   document.documentElement.lang = currentLang;
   const failed = document.documentElement.dataset.startupFailed === 'true';
-  translateElements(failed && partial.has(currentLang) ? document.getElementById('app-loader') : document, __);
+  const loader = failed && partial.has(currentLang) && document.getElementById('app-loader');
+  translateElements(loader || document, __);
   const titleKey = document.querySelector('title')?.getAttribute('data-i18n');
   // A page controller may own the title. Do not overwrite its dynamic title.
   if (
