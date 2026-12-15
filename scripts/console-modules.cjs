@@ -53,7 +53,17 @@ async function consoleModules(root) {
   // The slowest deep links can fetch their controller while Auth starts.
   // Keep this list small so ordinary startup does not fetch unrelated tools.
   files.workspacePreloads = {};
-  for (const id of ['origin', 'legal', 'directory', 'teamCards', 'siteTeam', 'models', 'subscriptions']) {
+  for (const id of [
+    'origin',
+    'legal',
+    'directory',
+    'teamCards',
+    'siteTeam',
+    'models',
+    'subscriptions',
+    'beacons',
+    'contributors',
+  ]) {
     const output = Object.keys(outputs).find(
       (name) => outputs[name].entryPoint === 'workspace:' + path.join(root, 'js/modules', id + '.js'),
     );

@@ -111,7 +111,16 @@ function startConsole(blocking = false) {
     sdk &&
     loadScript(sdk.content).then(() => {
       sdk.dataset.loaded = 'true';
+      // Restore the Firebase session while the localized shell mounts. The
+      // console still checks server permissions before displaying a workspace.
+      if (blocking) {
+        const config = document.querySelector('meta[name="vertex-config"]')?.content;
+        if (config && typeof firebase !== 'undefined' && !firebase.apps.length) {
+          firebase.initializeApp(JSON.parse(config)).auth();
+        }
+      }
     });
+  if (sdkReady) void sdkReady.catch(() => {});
   if (!sdk) {
     for (const service of ['app', 'auth', 'functions', 'app-check']) {
       const link = document.createElement('link');
@@ -155,6 +164,8 @@ function startConsole(blocking = false) {
     if (panel.startsWith('subscriptions.')) feature = 'subscriptions';
     if (panel === 'legal.documents') feature = 'legal';
     if (panel === 'users.statistics' || panel === 'users.directory') feature = 'directory';
+    if (panel === 'users.beacons') feature = 'beacons';
+    if (panel === 'contributors.list') feature = 'contributors';
     if (panel === 'system.teamLog') {
       if (action === 'stars' || action === 'chefs') feature = 'teamCards';
       if (action === 'honor') feature = 'siteTeam';
@@ -175,8 +186,8 @@ function startConsole(blocking = false) {
     link.href = new URL(module, bootstrapURL).href;
     document.head.append(link);
   }
-  startup = Promise.all([loadStyles(screenRoot), import(bootstrapURL.href), sdkReady])
-    .then(([, bootstrap]) => bootstrap.initializeConsole())
+  startup = Promise.all([loadStyles(screenRoot), import(bootstrapURL.href)])
+    .then(([, bootstrap]) => bootstrap.initializeConsole(sdkReady))
     .then(() => {
       if (document.documentElement.dataset.startupFailed === 'true') throw new Error('Console startup failed');
       ready = true;
