@@ -1,3 +1,4 @@
+import { openGuardianInvitation } from './guardianInvitation.js';
 import { mountPersonnelRole } from '../personnelRole.js';
 import { contributorsStore } from '../../stores/areaStore.js';
 import { openCertificateEmailTemplates } from '../certificateEmailTemplates.js';
@@ -269,10 +270,7 @@ export function createContributorSurfaces({
         ['contributors.field_interview', formatCertificateDate(person.interviewDate)],
         ['cert.joined', person.joinedAt ? formatCertificateDate(person.joinedAt) : __('cert.not_joined')],
       ];
-      const guardianStatus =
-        person.guardianConsentStatus === 'pending' && person.guardianConsentExpiresAt <= Date.now()
-          ? 'expired'
-          : person.guardianConsentStatus;
+      const guardianStatus = person.guardianConsentStatus;
       const guardianLabels = {
         pending: 'contributors.guardian_pending',
         approved: 'contributors.guardian_approved',
@@ -299,29 +297,13 @@ export function createContributorSurfaces({
       body.append(roleHost);
       void mountPersonnelRole(roleHost, { application: person, prefix: 'application' });
       const footer = body.closest('.vx-drawer').querySelector('.vx-drawer-footer');
-      if (
-        getEffectivePanelLevel('contributors.list') === 'write' &&
-        person.isVertex !== true &&
-        ['pending', 'declined', 'expired'].includes(guardianStatus)
-      ) {
-        const resend = document.createElement('button');
-        resend.type = 'button';
-        resend.className = 'chrome-btn-outline';
-        resend.textContent = __('contributors.guardian_resend');
-        resend.onclick = async () => {
-          resend.disabled = true;
-          try {
-            await updateContributorApplicationFn({ contributorId: person.id, action: 'resendGuardianInvitation' });
-            showToast(() => __('contributors.guardian_resent'), 'success');
-            closeDrawer();
-            await fetchContributorsData();
-          } catch (error) {
-            showToast(() => userErrorMessage(error), 'error');
-          } finally {
-            resend.disabled = false;
-          }
-        };
-        body.append(resend);
+      if (getEffectivePanelLevel('contributors.list') === 'write') {
+        const manage = document.createElement('button');
+        manage.type = 'button';
+        manage.className = 'chrome-btn-outline';
+        manage.textContent = __('contributors.guardian_manage');
+        manage.onclick = () => void openGuardianInvitation(person, fetchContributorsData);
+        body.append(manage);
       }
       if (isPanelAdmin() && person.isVertex === true) {
         const retry = document.createElement('button');
