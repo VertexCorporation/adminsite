@@ -21,7 +21,10 @@ function consoleStyles(root, html, ids) {
         .flatMap((file) => {
           if (file !== 'css/modules.css') return [file];
           const source = fs.readFileSync(path.join(root, file), 'utf8');
-          return Array.from(source.matchAll(/@import url\('\.\/(.+?)'\);/g), (match) => 'css/' + match[1]);
+          const rules = source.replace(/\/\*[\s\S]*?\*\//g, '');
+          const imports = /@import url\('\.\/([^']+)'\);/g;
+          if (rules.replace(imports, '').trim()) throw Error('Unexpected rule in ' + file);
+          return Array.from(rules.matchAll(imports), (match) => 'css/' + match[1]);
         })
         .filter((file) => !owners[file] || ids.includes(owners[file]))
     : paths;

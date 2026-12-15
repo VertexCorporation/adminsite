@@ -169,12 +169,3 @@
     transition: none;
   }
 }
-
-.ui-pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin-top: 16px;
-  flex-wrap: wrap;
-}
