@@ -3,6 +3,9 @@ const path = require('node:path');
 const { buildSync } = require('esbuild');
 const fs = require('node:fs');
 const owners = {
+  'css/certificates.css': 'contributors',
+  'css/modules/contributors.css': 'contributors',
+  'css/modules/contributor-status.css': 'contributors',
   'css/modules/chat.css': 'chat',
   'css/modules/models.css': 'models',
   'css/modules/events.css': 'events',

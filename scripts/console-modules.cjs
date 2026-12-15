@@ -49,7 +49,8 @@ async function consoleModules(root) {
   for (const [name, output] of Object.entries(outputs))
     if (['js/core/bootstrap.js', 'js/core/initializer.js', 'js/main.js'].includes(output.entryPoint)) visit(name);
   const files = result.outputFiles;
-  files.preloads = [...visited];
+  // Give the largest shared downloads a connection in the first round.
+  files.preloads = [...visited].sort((a, b) => outputs[b].bytes - outputs[a].bytes);
   // The slowest deep links can fetch their controller while Auth starts.
   // Keep this list small so ordinary startup does not fetch unrelated tools.
   files.workspacePreloads = {};

@@ -32,8 +32,7 @@ try {
 }
 // The shell can mount and translate while the private stylesheet downloads.
 // Only initialize interactive modules after both operations succeed.
-export async function initializeConsole(sdkReady) {
+export function initializeConsole() {
   if (document.documentElement.dataset.startupFailed === 'true') throw new Error('Console markup unavailable');
-  const { initializeApplication } = await import('./initializer.js');
-  await initializeApplication(sdkReady);
+  return import('./initializer.js');
 }
