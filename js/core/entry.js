@@ -112,7 +112,10 @@ function startConsole(blocking = false) {
     loadScript(sdk.content).then(() => {
       sdk.dataset.loaded = 'true';
     });
-  if (!sdk) {
+  if (sdk) {
+    sdk.ready = sdkReady;
+    void sdkReady.catch(() => {});
+  } else {
     for (const service of ['app', 'auth', 'functions', 'app-check']) {
       const link = document.createElement('link');
       link.rel = 'preload';
@@ -131,6 +134,21 @@ function startConsole(blocking = false) {
   const screens = document.querySelector('meta[name="vertex-screens"]')?.content;
   const screenRoot = screens && screens + initialScreen(panel, action) + '/';
   if (catalog) catalog.dataset.plan = plan;
+  if (blocking && typeof WORKSPACE_INTROS !== 'undefined') {
+    const view = panel === 'reports.workspace' ? action?.split(':').pop() : action;
+    const route = (panel || 'home') + (view ? '/' + view : '');
+    const { routes, strings } = WORKSPACE_INTROS;
+    if (Object.hasOwn(routes, route)) {
+      const [title, summary] = routes[route];
+      const copy = strings[lang === 'en' ? 1 : 0];
+      const intro = document.createElement('p');
+      intro.className = 'workspace-intro';
+      const heading = document.createElement('strong');
+      heading.textContent = copy[title];
+      intro.append(heading, document.createElement('br'), copy[summary]);
+      loader.append(intro);
+    }
+  }
   const fragments = document.querySelector('meta[name="vertex-fragment-bundle"]');
   if (screenRoot && fragments) fragments.content = screenRoot + 'fragments-{lang}.json';
   const fragmentBundle = fragments?.content;
@@ -148,6 +166,7 @@ function startConsole(blocking = false) {
   }
   const preloadManifest = document.querySelector('meta[name="vertex-preloads"]')?.content;
   const modules = preloadManifest ? JSON.parse(preloadManifest) : ['./bootstrap.js', './initializer.js', '../main.js'];
+  const sharedCount = modules.length;
   if (blocking) {
     let feature;
     if (panel.startsWith('origin.') || panel === 'models.origin') feature = 'origin';
@@ -162,7 +181,7 @@ function startConsole(blocking = false) {
       if (action === 'honor') feature = 'siteTeam';
     }
     const workspaceManifest = document.querySelector('meta[name="vertex-workspace-preloads"]')?.content;
-    if (feature && workspaceManifest && !window.matchMedia('(max-width: 767px)').matches) {
+    if (feature && workspaceManifest) {
       const manifest = JSON.parse(workspaceManifest);
       const dependencies = new Set(manifest[feature] || []);
       if (panel === 'subscriptions.assign') {
@@ -171,13 +190,14 @@ function startConsole(blocking = false) {
       modules.push(...dependencies);
     }
   }
-  for (const module of modules) {
+  for (const [index, module] of modules.entries()) {
     const link = document.createElement('link');
     link.rel = 'modulepreload';
+    if (index >= sharedCount) link.fetchPriority = 'low';
     link.href = new URL(module, bootstrapURL).href;
     document.head.append(link);
   }
-  startup = Promise.all([loadStyles(screenRoot), import(bootstrapURL.href), sdkReady])
+  startup = Promise.all([loadStyles(screenRoot), import(bootstrapURL.href)])
     .then(([, bootstrap]) => bootstrap.initializeConsole())
     .then(() => {
       if (document.documentElement.dataset.startupFailed === 'true') throw new Error('Console startup failed');

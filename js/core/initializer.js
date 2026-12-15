@@ -77,7 +77,7 @@ try {
   startupStage = 'sdk-core';
   const bundledSDK = document.querySelector('meta[name="vertex-sdk"]');
   if (bundledSDK) {
-    if (bundledSDK.dataset.loaded !== 'true') await loadScript(bundledSDK.content);
+    if (bundledSDK.dataset.loaded !== 'true') await (bundledSDK.ready || loadScript(bundledSDK.content));
   } else {
     await loadScript('https://www.gstatic.com/firebasejs/11.0.0/firebase-app-compat.js');
     if (typeof firebase === 'undefined') throw new Error('Firebase core SDK unavailable');
@@ -94,6 +94,9 @@ try {
   // Keep feature module fetch/evaluation errors inside the bootstrap error boundary.
   startupStage = 'application';
   const { startApp } = await application;
+  // Give input and rendering a turn between module evaluation and binding
+  // the console. Keep the same deadline and authorization boundary.
+  if (globalThis.scheduler?.yield) await globalThis.scheduler.yield();
   if (!startupFailed) await startApp(config);
   startupStage = 'authentication';
 } catch (error) {

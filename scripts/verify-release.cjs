@@ -46,8 +46,14 @@ async function finishRelease() {
     const html = fs.readFileSync(path.join(out, file), 'utf8');
     if (!html.includes(`name="vertex-release" content="${release}"`)) throw Error('Wrong HTML release');
     const map = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
-    for (const module of files.filter((file) => file.endsWith('.js')))
-      if (map['/' + module] !== '/' + manifest.prefix + '/' + module) throw Error('Missing release import: ' + module);
+    for (const module of files.filter((file) => file.endsWith('.js'))) {
+      const name = '/' + module;
+      const prefix = Object.keys(map)
+        .filter((key) => key === name || (key.endsWith('/') && name.startsWith(key)))
+        .sort((a, b) => b.length - a.length)[0];
+      if (!prefix || map[prefix] + name.slice(prefix.length) !== '/' + manifest.prefix + name)
+        throw Error('Missing release import: ' + module);
+    }
   }
   const { screenBundles, screenStyles } = require('./screen-bundles.cjs');
   function verifyScreens(entries) {

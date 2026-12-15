@@ -96,12 +96,19 @@ async function finishRelease() {
     }
     return tag;
   });
-  const criticalCSS = buildSync({
+  const loginCSS = buildSync({
     entryPoints: [path.join(root, 'css/login.css')],
     bundle: true,
     minify: true,
     write: false,
   }).outputFiles[0].text;
+  // Keep only referenced design tokens in the inline sign-in stylesheet.
+  // Retain nested references and every theme variant. The full console
+  // stylesheet still contains the entire token set.
+  const references = new Set(Array.from(loginCSS.matchAll(/var\(\s*(--[\w-]+)/g), (match) => match[1]));
+  const criticalCSS = loginCSS.replace(/(--[\w-]+):[^{};]+;?/g, (declaration, name) =>
+    references.has(name) ? declaration : '',
+  );
   // No stylesheet request chain delays the sign-in surface's first paint.
   html = html.replace('<link rel="stylesheet" href="css/login.css" />', `<style>${criticalCSS}</style>`);
   // Only ship the text used before the private console starts. Derive form keys
@@ -123,6 +130,15 @@ async function finishRelease() {
       }),
     );
   }
+  const introductions = require('./workspace-intros.cjs').workspaceIntros(root);
+  const locales = ['tr', 'en'].map((lang) => require(path.join(root, 'l10n', lang + '.js')).default);
+  const keys = [...new Set(Object.values(introductions).flat())];
+  const introCopy = {
+    routes: Object.fromEntries(
+      Object.entries(introductions).map(([id, pair]) => [id, pair.map((key) => keys.indexOf(key))]),
+    ),
+    strings: locales.map((dict) => keys.map((key) => dict[key])),
+  };
   const loginEntry = buildSync({
     entryPoints: [path.join(root, 'js/core/entry.js')],
     bundle: true,
@@ -132,6 +148,7 @@ async function finishRelease() {
     define: {
       'import.meta.url': 'entryModuleURL',
       COMPILED_LOGIN: 'true',
+      WORKSPACE_INTROS: JSON.stringify(introCopy),
       LOGIN_COPY: JSON.stringify({ tr: entryCopy(copy), en: entryCopy(loginCopy(root, 'en')) }),
     },
     banner: { js: "const entryModuleURL = new URL('./js/core/entry.js', import.meta.url).href;" },
@@ -140,8 +157,11 @@ async function finishRelease() {
     '<script type="module" src="js/core/entry.js"></script>',
     () => '<script type="module">' + loginEntry.replace(/<\/script/gi, '<\\/script') + '</script>',
   );
-  const imports = {};
-  for (const file of files.filter((file) => file.endsWith('.js'))) imports['/' + file] = '/' + prefix + '/' + file;
+  // Import-map prefixes cover both existing modules and future modules.
+  const imports = Object.fromEntries(
+    ['js', 'l10n', 'assets/vendor'].map((dir) => ['/' + dir + '/', '/' + prefix + '/' + dir + '/']),
+  );
+
   const preloadURLs = modules.preloads.map((file) => '/' + prefix + '/' + file);
   const workspacePreloads = Object.fromEntries(
     Object.entries(modules.workspacePreloads).map(([id, files]) => [
@@ -167,6 +187,7 @@ async function finishRelease() {
     '</head>',
     `<meta name="vertex-screens" content="/${prefix}/screens/"><meta name="vertex-fragment-bundle" content="/${prefix}/fragments-{lang}.json"></head>`,
   );
+  html = html.replace(/<!--[\s\S]*?-->/g, '').replace(/>\n\s+</g, '><');
   fs.writeFileSync(path.join(out, 'index.html'), html);
   let activation = fs.readFileSync(path.join(root, 'customer-activate.html'), 'utf8');
   activation = activation
