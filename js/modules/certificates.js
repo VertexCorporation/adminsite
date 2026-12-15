@@ -198,7 +198,7 @@ export function openCertificates(person, refresh, anchor = document.activeElemen
       }
     }
   }
-  async function execute(type, retry, button) {
+  async function execute(type, retry, button, resendAttemptId) {
     const key = person.id + ':' + type;
     if (pending.has(key) || unresolved.has(key)) return;
     pending.add(key);
@@ -208,6 +208,7 @@ export function openCertificates(person, refresh, anchor = document.activeElemen
         contributorId: person.id,
         certificateType: type,
         ...(retry ? { retry: true } : {}),
+        ...(resendAttemptId ? { resendAttemptId, expectedEmail: person.email } : {}),
       });
       if (!data?.id || typeof data.status !== 'string')
         throw Object.assign(new Error('Invalid issuance response'), { code: 'functions/internal' });
@@ -252,11 +253,11 @@ export function openCertificates(person, refresh, anchor = document.activeElemen
       setButtonLoading(button, false);
     }
   }
-  async function review(type, retry = false, button = anchor) {
-    if (!type || (!retry && blocked(type))) return;
+  async function review(type, retry = false, button = anchor, resendAttemptId) {
+    if (!type || (!retry && !resendAttemptId && blocked(type))) return;
     const e = details.eligibility || {};
     const confirmed = await confirmDialog(() => ({
-      title: __('cert.review'),
+      title: __(resendAttemptId ? 'cert.resend' : 'cert.review'),
       rows: [
         { label: __('cert.recipient'), value: esc(person.name) },
         { label: __('cert.email'), value: esc(person.email) },
@@ -264,9 +265,9 @@ export function openCertificates(person, refresh, anchor = document.activeElemen
         { label: __('cert.joined'), value: esc(formatCertificateDate(e.joinedAt)) },
         { label: __('cert.eligible'), value: esc(eligibilityText()) },
       ],
-      warning: __('cert.effect'),
+      warning: __(resendAttemptId ? 'cert.resend_warn' : 'cert.effect'),
     }));
-    if (confirmed) await execute(type, retry, button);
+    if (confirmed) await execute(type, retry, button, resendAttemptId);
   }
   async function reloadHistory() {
     try {
@@ -337,7 +338,17 @@ export function openCertificates(person, refresh, anchor = document.activeElemen
         render();
       });
       footer.innerHTML = '';
-      body.innerHTML = `<div class="cert-history-list">${(details.history || []).map((job) => `<article class="cert-history-item"><div class="cert-history-head"><strong>${esc(job.certificateName || typeName(job.certificateType, details.types))}</strong><span class="status-badge is-${esc(job.status)}">${esc(statusName(job.status))}</span></div><small>${esc(formatCertificateDate(job.issuedAt || job.createdAt))}</small><a class="cert-history-link" href="https://vertexishere.com/verify/${encodeURIComponent(job.id)}" target="_blank" rel="noopener">${__('cert.verify')}</a>${job.status === 'uncertain' ? `<p>${__('cert.uncertain')}</p>` : ''}${job.status === 'failed' && !job.retrySafe ? `<p>${__('cert.retry_block')}</p>` : ''}<details><summary>${__('cert.attempts')}</summary>${(job.attempts || []).map((a) => `<p>${esc(a.id)} · ${esc(statusName(a.status))} · ${esc(formatCertificateDate(a.createdAt || a.startedAt))}</p>`).join('')}</details><div class="cert-history-actions">${job.status === 'failed' && job.retrySafe ? `<button class="chrome-btn-outline" data-retry="${esc(job.certificateType)}">${__('common.retry')}</button>` : ''}${job.status !== 'revoked' ? `<button class="chrome-btn-outline" data-revoke="${esc(job.id)}">${__('cert.revoke')}</button>` : ''}</div></article>`).join('') || `<p class="state-block">${__('cert.empty')}</p>`}</div>`;
+      body.innerHTML = `<div class="cert-history-list">${(details.history || []).map((job) => `<article class="cert-history-item"><div class="cert-history-head"><strong>${esc(job.certificateName || typeName(job.certificateType, details.types))}</strong><span class="status-badge is-${esc(job.status)}">${esc(statusName(job.status))}</span></div><small>${esc(formatCertificateDate(job.issuedAt || job.createdAt))}</small><a class="cert-history-link" href="https://vertexishere.com/verify/${encodeURIComponent(job.id)}" target="_blank" rel="noopener">${__('cert.verify')}</a>${job.status === 'uncertain' ? `<p>${__('cert.uncertain')}</p>` : ''}${job.status === 'failed' && !job.retrySafe ? `<p>${__('cert.retry_block')}</p>` : ''}<details><summary>${__('cert.attempts')}</summary>${(job.attempts || []).map((a) => `<p>${esc(a.id)} · ${esc(statusName(a.status))} · ${esc(formatCertificateDate(a.createdAt || a.startedAt))}</p>`).join('')}</details><div class="cert-history-actions">${job.status === 'submitted' && job.attemptId && (['constancy', 'tenacity'].includes(job.certificateType) || (job.contractVersion === 'vertex-tenure-v2' && ['majesty', 'nobility'].includes(job.certificateType))) ? `<button class="chrome-btn-outline" data-resend="${esc(job.attemptId)}">${__('cert.resend')}</button>` : ''}${job.status === 'failed' && job.retrySafe ? `<button class="chrome-btn-outline" data-retry="${esc(job.certificateType)}">${__('common.retry')}</button>` : ''}${job.status !== 'revoked' ? `<button class="chrome-btn-outline" data-revoke="${esc(job.id)}">${__('cert.revoke')}</button>` : ''}</div></article>`).join('') || `<p class="state-block">${__('cert.empty')}</p>`}</div>`;
+      body.querySelectorAll('[data-resend]').forEach((b) => {
+        b.onclick = async () => {
+          const job = details.history.find((j) => j.attemptId === b.dataset.resend);
+          if (!job || b.disabled) return;
+          await review(job.certificateType, false, b, job.attemptId);
+          if (!alive || !historyOpen) return;
+          await reloadHistory();
+          if (alive && historyOpen) paint();
+        };
+      });
       body.querySelectorAll('[data-retry]').forEach(
         (b) =>
           (b.onclick = async () => {

@@ -260,6 +260,9 @@ export default {
   'cert.recipient': 'Alıcı',
   'cert.email': 'E-posta',
   'cert.type': 'Sertifika',
+  'cert.resend': 'Kopyasını yeniden gönder',
+  'cert.resend_warn':
+    'Önceki e-posta ulaşmış olabilir. Aynı sertifika, ilk düzenleme tarihi ve doğrulama bağlantısıyla tekrar gönderilecek.',
   'cert.effect': 'Onay, sertifika teslimatı talep eder. İşleniyor durumu teslim edildi anlamına gelmez.',
   'cert.date_help': 'Gerçek katılım tarihini girin. Başvuru ve mülakat tarihleri katılım tarihi değildir.',
   'cert.empty': 'Sertifika kaydı yok',
