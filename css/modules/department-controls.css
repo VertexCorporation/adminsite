@@ -150,3 +150,14 @@
   color: var(--text-muted);
   font-size: var(--fs-metadata);
 }
+
+@media (max-width: 720px) {
+  /* Keep the assignment form stable while the first user rows arrive.
+     Only placeholders are limited. Real results can grow without clipping. */
+  .dept-users-list {
+    min-block-size: 9rem;
+  }
+  .dept-users-list .sk-list-item:nth-child(n + 3) {
+    display: none;
+  }
+}
