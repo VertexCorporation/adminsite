@@ -1,15 +1,17 @@
-import { __ } from '../utils/ui.js';
 import { loadHtmlFragments } from './htmlFragments.js';
-import { translationsReady, translatePage } from '../lang.js';
+import { getLang, translationsReady, translatePage } from '../lang.js';
 import { initDataExport } from '../modules/dataExport.js';
 
+const lang = getLang();
+// Parse the prelocalized bundle off-DOM during catalog loading. Do not
+// attach any nodes until the initial document translation has finished.
+const markup = loadHtmlFragments(document, lang, translationsReady);
+void markup.catch(() => {});
 await translationsReady;
 try {
-  await loadHtmlFragments();
-  translatePage();
+  const localized = await markup;
+  if (!localized || lang !== getLang()) translatePage();
   initDataExport();
-  // DOM references in feature modules are evaluated only after mounting HTML.
-  await import('./initializer.js');
 } catch (error) {
   document.documentElement.dataset.startupFailed = 'true';
   document.documentElement.dataset.startupStage = 'markup';
@@ -27,4 +29,10 @@ try {
   retry.onclick = () => location.reload();
   retry.focus();
   console.error('[INIT] HTML bootstrap failed.', error);
+}
+// The shell can mount and translate while the private stylesheet downloads.
+// Only initialize interactive modules after both operations succeed.
+export function initializeConsole() {
+  if (document.documentElement.dataset.startupFailed === 'true') throw new Error('Console markup unavailable');
+  return import('./initializer.js');
 }

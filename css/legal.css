@@ -379,7 +379,17 @@
   }
   .legal-list {
     position: static;
-    max-height: 250px;
+    flex-direction: row;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    min-height: 5rem;
+  }
+  .legal-list > button {
+    flex: 0 0 min(15rem, 85%);
+  }
+  .legal-list > .legal-skeleton-line {
+    flex: 0 0 min(15rem, 85%);
+    height: 5rem;
   }
   .legal-document-heading h3 {
     font-size: 19px;

@@ -243,12 +243,13 @@ export function iconLabel(name, label, opts = {}) {
 
 export const ICON_NAMES = Object.keys(PATHS);
 export function hydrateIcons(root = document) {
-  root.querySelectorAll('[data-icon]').forEach((el) => {
-    const name = LEGACY_NAMES[el.dataset.icon] || el.dataset.icon;
-    const holder = document.createElement('template');
-    holder.innerHTML = icon(name, { cls: el.className });
-    el.replaceWith(holder.content.firstChild);
-  });
+  const slots = root.querySelectorAll('[data-icon]');
+  if (!slots.length) return;
+  // Parse the icon set once, off-DOM. Each slot still gets its own SVG.
+  const holder = document.createElement('template');
+  holder.innerHTML = Array.from(slots, (el) => icon(el.dataset.icon, { cls: el.className })).join('');
+  const nodes = [...holder.content.children];
+  slots.forEach((el, index) => el.replaceWith(nodes[index]));
 }
 export function initIcons() {
   hydrateIcons();

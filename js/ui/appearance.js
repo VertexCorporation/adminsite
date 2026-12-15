@@ -1,5 +1,5 @@
 import { openPopover, closePopover } from './surfaces.js';
-import { __, getLang, setLang, onLangChange } from '../utils/ui.js';
+import { __, getLang, setLang, showToast, onLangChange } from '../utils/ui.js';
 import { icon } from '../utils/icons.js';
 const THEME_META_DARK = '#0F0F10';
 const THEME_META_LIGHT = '#F8F9FA';
@@ -109,9 +109,13 @@ export function initTopbarMenus() {
           .join('')}</div>`;
         el.querySelectorAll('[data-language]').forEach(
           (button) =>
-            (button.onclick = () => {
-              setLang(button.dataset.language);
+            (button.onclick = async () => {
               closePopover();
+              try {
+                await setLang(button.dataset.language);
+              } catch {
+                showToast(() => __('errors.network'), 'error');
+              }
             }),
         );
       },
@@ -119,9 +123,9 @@ export function initTopbarMenus() {
   });
 }
 
-export function initFileControls() {
+export function initFileControls(root = document) {
   const controls = [];
-  document.querySelectorAll('input[type="file"]').forEach((input) => {
+  root.querySelectorAll('input[type="file"]').forEach((input) => {
     const wrapper = document.createElement('div');
     wrapper.className = 'file-control';
     const button = document.createElement('button');
@@ -145,5 +149,5 @@ export function initFileControls() {
     controls.push(paint);
     paint();
   });
-  onLangChange(() => controls.forEach((paint) => paint()));
+  if (controls.length) onLangChange(() => controls.forEach((paint) => paint()));
 }

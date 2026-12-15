@@ -93,10 +93,17 @@ const server=http.createServer(async(req,res)=>{
           if(url.origin===base){
             // Snapshot QA uses synthetic Auth. Cold performance mode retains
             // the real Firebase SDK downloads before installing that identity.
+            if(!navigationMode && process.env.AUDIT_REAL_SDK!=='1' && url.pathname.endsWith('/console-sdk.js'))
+              return await req.respond({status:200,contentType:'text/javascript',body:''});
             if(url.pathname.endsWith('/js/core/initializer.js')){
               const file=path.join(dist,url.pathname);
               let source=fs.readFileSync(file,'utf8');
-              if(process.env.AUDIT_REAL_SDK==='1')source=source.includes("const { startApp } = await import('../main.js');")?source.replace("const { startApp } = await import('../main.js');",fixtureInstall+"\nconst { startApp } = await import('../main.js');"):source.replace(/((?:const|let|var)\s*\{startApp:[^}]+\}=await import\([^)]*\);)/,match=>fixtureInstall+'\n'+match);
+              if(process.env.AUDIT_REAL_SDK==='1'){
+                // Install the synthetic identity after the real SDK is ready, immediately before startup.
+                const binding=/((?:const|let|var)\s*\{\s*startApp(?:\s*:\s*[\w$]+)?\s*\}\s*=\s*await [\w$]+;)/;
+                if(!binding.test(source))throw Error('Unable to locate application startup in the audited release');
+                source=source.replace(binding,match=>fixtureInstall+'\n'+match);
+              }
               else source="import {startApp} from '../main.js'; startApp({apiKey:'synthetic-audit'});";
               return await req.respond({status:200,contentType:'text/javascript',body:source});
             }
@@ -126,13 +133,25 @@ const server=http.createServer(async(req,res)=>{
       const flow=await startFlow(page,{name:`Workspaces ${device} ${lang} ${theme}`,config:device==='desktop'?desktopConfig:undefined,flags:{onlyCategories:navigationMode?['performance','accessibility','best-practices']:['accessibility','best-practices']}});
       const selected=process.env.AUDIT_ROUTE?[JSON.parse(process.env.AUDIT_ROUTE)]:[...routes,...(navigationMode?[]:surfaces)].filter(r=>!r.mobileOnly||device==='mobile').filter((r,index)=>(!process.env.AUDIT_FILTER||(r.panel+':'+r.action+':'+(r.surface||'')).includes(process.env.AUDIT_FILTER))&&(!process.env.AUDIT_SHARDS||index%Number(process.env.AUDIT_SHARDS)===Number(process.env.AUDIT_SHARD)));
       for(const route of selected){
-        const begin=performance.now();const before=errors.length;let readyMs=null;
+        const begin=performance.now();const before=errors.length;let readyMs=null,panelVisibleMs=null;
         if(!navigationMode){await page.keyboard.press('Escape');await page.keyboard.press('Escape');}
         if(navigationMode){
           await flow.navigate(async()=>{
             await page.goto(base+'/?panel='+encodeURIComponent(route.panel)+'&view='+encodeURIComponent(route.action),{waitUntil:'domcontentloaded'});
             await waitReady();
             if(route.panel==='profile')await page.evaluate(()=>document.querySelector('.dock-btn[data-target="tab-profile"]').click());
+            await page.waitForFunction(({panel, action}) => {
+              const tab = document.querySelector('.tab-panel.active');
+              if (!tab || !tab.getClientRects().length || tab.inert || document.getElementById('app-loader')) return false;
+              if (Array.from(tab.querySelectorAll('[aria-busy="true"]')).some(el=>el.getClientRects().length)) return false;
+              if (tab.getAttribute('aria-busy')==='true') return false;
+              if (['home','profile','chat'].includes(panel)) return tab.id==='tab-'+panel;
+              if (tab.id==='tab-system') return tab.dataset.activeSection===action;
+              return tab.dataset.workspace===panel+':'+action;
+            }, {timeout:15000}, route);
+            panelVisibleMs = await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>{
+              requestAnimationFrame(()=>resolve(performance.now()));
+            })));
             await new Promise(r=>setTimeout(r,250));
             await waitReady();
             readyMs=await page.evaluate(()=>performance.now());
@@ -161,7 +180,7 @@ const server=http.createServer(async(req,res)=>{
         const failures=Object.values(lhr.audits).filter(a=>a.score!==null&&a.score<1).map(a=>({id:a.id,title:a.title,details:a.details}));
         const metrics=Object.fromEntries(['first-contentful-paint','largest-contentful-paint','total-blocking-time','cumulative-layout-shift','speed-index'].filter(k=>lhr.audits[k]).map(k=>[k,lhr.audits[k].numericValue]));
         metrics.lcpElement=lhr.audits['lcp-breakdown-insight']?.details?.items?.find(item=>item.type==='node')?.selector;
-        const item={device,lang,theme,...route,active,elapsed,readyMs,scores:Object.fromEntries(Object.entries(lhr.categories).map(([k,v])=>[k,v.score===null?null:Math.round(v.score*100)])),metrics,failures,errors:errors.slice(before)};
+        const item={device,lang,theme,...route,active,elapsed,readyMs,panelVisibleMs,scores:Object.fromEntries(Object.entries(lhr.categories).map(([k,v])=>[k,v.score===null?null:Math.round(v.score*100)])),metrics,failures,errors:errors.slice(before)};
         results.push(item);fs.writeFileSync(path.join(out,'summary.json'),JSON.stringify({scope:navigationMode?'Built application cold navigation; real SDK loading, synthetic identity and backend; excludes real authentication/production service latency':'Built application; synthetic identity and backend fixtures; snapshots do not produce a performance score',routes:routes.length,results},null,2));
         console.log(JSON.stringify({...item,failures:failures.map(f=>f.id)}));
         for(const failure of failures)for(const row of (Array.isArray(failure.details?.items)?failure.details.items:[])){const key=failure.id+row.node?.selector+row.node?.explanation;if(!seenFindings.has(key)){seenFindings.add(key);console.log('FINDING',JSON.stringify({device,lang,theme,route,audit:failure.id,item:row}));}}

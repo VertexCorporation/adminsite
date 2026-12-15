@@ -1,18 +1,31 @@
 import { getCurrentUserAccess } from './roles.js';
 import { PERMISSION_DEPARTMENTS } from '../core/permissionCatalog.js';
 import { __, onLangChange, escapeHTML as esc, showToast, userErrorMessage } from '../utils/ui.js';
-import { captureSession, onSessionReset } from '../core/session.js';
+import { captureSession, sessionIsCurrent, onSessionReset } from '../core/session.js';
 import { reportsStore, loadReportWeek, selectReportView } from '../stores/reportsStore.js';
 import { requestReportTask } from '../services/reportsService.js';
 import { monday, addDays, reportViews, reportDepartment, reportDepartments } from './reports/domain.js';
 import { renderReportContent, exportReport } from './reports/render.js';
-import { openReportEditor } from './reports/editor.js';
-import { downloadReportBackup, openReportRestore } from './reports/backup.js';
+
+async function runReportAction(load, action, ...args) {
+  const token = captureSession();
+  const state = reportsStore.value;
+  try {
+    const module = await load();
+    if (sessionIsCurrent(token) && state === reportsStore.value && document.querySelector('#tab-reports.active'))
+      await module[action](...args);
+  } catch (error) {
+    if (sessionIsCurrent(token)) showToast(userErrorMessage(error), 'error');
+  }
+}
+const editor = () => import('./reports/editor.js');
+const backup = () => import('./reports/backup.js');
+const openReportEditor = (...args) => runReportAction(editor, 'openReportEditor', ...args);
 const t = (key) => __('reports.' + key);
 let expandedDepartment = '',
   selectedDepartment = '',
   selectedView = 'overview',
-  week = monday();
+  week;
 function renderNavigation() {
   const access = getCurrentUserAccess(),
     departments = reportDepartments(access, PERMISSION_DEPARTMENTS);
@@ -26,12 +39,18 @@ function renderNavigation() {
   host.closest('.nav-module').hidden = !departments.length;
 }
 function expandDepartment(department) {
+  if (department === expandedDepartment) return;
+  for (const [id, open] of [
+    [expandedDepartment, false],
+    [department, true],
+  ]) {
+    if (!id) continue;
+    const section = document.getElementById('report-nav-' + id);
+    if (!section) continue;
+    section.previousElementSibling.setAttribute('aria-expanded', String(open));
+    section.inert = !open;
+  }
   expandedDepartment = department;
-  document.querySelectorAll('.report-department-toggle').forEach((button) => {
-    const open = button.dataset.reportDepartment === department;
-    button.setAttribute('aria-expanded', String(open));
-    document.getElementById('report-nav-' + button.dataset.reportDepartment).inert = !open;
-  });
 }
 export function initReportsModule() {
   renderNavigation();
@@ -79,8 +98,9 @@ export function initReportsModule() {
     selectedDepartment = department;
     selectedView = view;
     expandDepartment(department);
+    week ??= monday();
     if (changed || !reportsStore.value) void loadReportWeek(department, week, view);
-    else selectReportView(view);
+    else if (reportsStore.value.view !== view) selectReportView(view);
   });
   const changeWeek = (next) => {
     week = monday(next);
@@ -92,8 +112,10 @@ export function initReportsModule() {
   document.getElementById('reports-new-entry').onclick = () => openReportEditor('entries');
   document.getElementById('reports-new-task').onclick = () => openReportEditor('tasks');
   document.getElementById('reports-export').onclick = () => exportReport(reportsStore.value);
-  document.getElementById('reports-backup').onclick = () => downloadReportBackup(reportsStore.value);
-  document.getElementById('reports-restore').onclick = () => openReportRestore(reportsStore.value);
+  document.getElementById('reports-backup').onclick = () =>
+    runReportAction(backup, 'downloadReportBackup', reportsStore.value);
+  document.getElementById('reports-restore').onclick = () =>
+    runReportAction(backup, 'openReportRestore', reportsStore.value);
   document.getElementById('reports-content').onclick = async (event) => {
     const button = event.target.closest('button');
     if (!button) return;

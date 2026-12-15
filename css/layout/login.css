@@ -183,3 +183,24 @@
   white-space: nowrap;
   border: 0;
 }
+
+/* Returning sessions can read the public workspace introduction during sign-in. */
+.vx-app-loader:has(.workspace-intro) {
+  align-content: safe center;
+  overflow-y: auto;
+  gap: 18px;
+  padding: 24px;
+}
+.workspace-intro {
+  width: min(100%, 32rem);
+  text-align: center;
+  text-wrap: pretty;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.workspace-intro strong {
+  font-size: 1.25rem;
+  color: var(--text-primary);
+  line-height: 1.8;
+}

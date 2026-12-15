@@ -63,6 +63,15 @@
   display: none;
 }
 @media (max-width: 760px) {
+  /* The server determines which creation controls appear. Reserve the row
+     during the first read without enabling any actions before authorization. */
+  .admin-mode .reports-panel:has(#reports-content[aria-busy='true']) .reports-create-controls {
+    display: flex;
+    min-block-size: var(--control-height);
+  }
+  #reports-access-note {
+    min-block-size: 2lh;
+  }
   .reports-toolbar {
     grid-template-columns: 1fr;
   }

@@ -9,39 +9,69 @@ export const adminPanel = document.getElementById('admin-panel');
 export const loginBtn = document.getElementById('login-btn');
 export const logoutBtn = document.getElementById('logout-btn');
 
-// Forms
-export const newsForm = document.getElementById('news-form');
-export const modelForm = document.getElementById('model-form');
-export const notificationForm = document.getElementById('notification-form');
+// Live bindings are refreshed only when new screen bodies are mounted.
+export let newsForm;
+export let modelForm;
+export let notificationForm;
+export let maintenanceActionBtn;
+export let maintenanceStatusIndicator;
+export let articlesListContainer;
+export let modelTypeSwitch;
+export let roleplayFields;
+export let offlineFields;
+export let modelIdInput;
+export let modelSizeInput;
+export let modelRamInput;
+export let modelSubmitBtn;
+export let modelCancelBtn;
+export let manualModelsListContainer;
+export let allModelsListContainer;
+export let notificationTemplateSelector;
+export let notificationScheduleSwitch;
+export let scheduleDateTimePicker;
+export let notificationTargetType;
+export let targetUidInput;
+export let targetLevelInput;
+export let scheduledTasksListContainer;
+export let subscriptionForm;
+export let subscriptionsList;
 
-// Admin Management & Server Status
-export const maintenanceActionBtn = document.getElementById('maintenance-action-btn');
-export const maintenanceStatusIndicator = document.getElementById('maintenance-status-indicator');
+export function bindScreenControls() {
+  // Forms
+  newsForm = document.getElementById('news-form');
+  modelForm = document.getElementById('model-form');
+  notificationForm = document.getElementById('notification-form');
 
-// News Management
-export const articlesListContainer = document.getElementById('articles-list-container');
+  // Admin Management & Server Status
+  maintenanceActionBtn = document.getElementById('maintenance-action-btn');
+  maintenanceStatusIndicator = document.getElementById('maintenance-status-indicator');
 
-// Model Management
-export const modelTypeSwitch = document.getElementById('model-type-switch');
-export const roleplayFields = document.getElementById('roleplay-fields');
-export const offlineFields = document.getElementById('offline-fields');
-export const modelIdInput = document.getElementById('model-id');
-export const modelSizeInput = document.getElementById('model-size');
-export const modelRamInput = document.getElementById('model-ram');
-export const modelSubmitBtn = document.getElementById('model-submit-btn');
-export const modelCancelBtn = document.getElementById('model-cancel-btn');
-export const manualModelsListContainer = document.getElementById('manual-models-list-container');
-export const allModelsListContainer = document.getElementById('all-models-list-container');
+  // News Management
+  articlesListContainer = document.getElementById('articles-list-container');
 
-// Notification Management
-export const notificationTemplateSelector = document.getElementById('notification-template-selector');
-export const notificationScheduleSwitch = document.getElementById('notification-schedule-switch');
-export const scheduleDateTimePicker = document.getElementById('schedule-datetime-picker');
-export const notificationTargetType = document.getElementById('notification-target-type');
-export const targetUidInput = document.getElementById('target-uid-input');
-export const targetLevelInput = document.getElementById('target-level-input');
-export const scheduledTasksListContainer = document.getElementById('scheduled-tasks-list-container');
+  // Model Management
+  modelTypeSwitch = document.getElementById('model-type-switch');
+  roleplayFields = document.getElementById('roleplay-fields');
+  offlineFields = document.getElementById('offline-fields');
+  modelIdInput = document.getElementById('model-id');
+  modelSizeInput = document.getElementById('model-size');
+  modelRamInput = document.getElementById('model-ram');
+  modelSubmitBtn = document.getElementById('model-submit-btn');
+  modelCancelBtn = document.getElementById('model-cancel-btn');
+  manualModelsListContainer = document.getElementById('manual-models-list-container');
+  allModelsListContainer = document.getElementById('all-models-list-container');
 
-// Subscription Management
-export const subscriptionForm = document.getElementById('subscription-form');
-export const subscriptionsList = document.getElementById('subscriptions-list');
+  // Notification Management
+  notificationTemplateSelector = document.getElementById('notification-template-selector');
+  notificationScheduleSwitch = document.getElementById('notification-schedule-switch');
+  scheduleDateTimePicker = document.getElementById('schedule-datetime-picker');
+  notificationTargetType = document.getElementById('notification-target-type');
+  targetUidInput = document.getElementById('target-uid-input');
+  targetLevelInput = document.getElementById('target-level-input');
+  scheduledTasksListContainer = document.getElementById('scheduled-tasks-list-container');
+
+  // Subscription Management
+  subscriptionForm = document.getElementById('subscription-form');
+  subscriptionsList = document.getElementById('subscriptions-list');
+}
+bindScreenControls();

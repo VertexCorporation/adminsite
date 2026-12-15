@@ -6,7 +6,8 @@ const vm = require('node:vm');
 
 const initializer = fs.readFileSync('js/core/initializer.js', 'utf8');
 const {nodes}=require('./helpers/source-ast.cjs');
-const implementation=nodes(initializer,n=>n.type==='VariableDeclaration' && n.declarations.some(d=>['loadScriptOnce','loadScript'].includes(d.id.name))).map(n=>initializer.slice(n.start,n.end)).join('\n');
+const loader = fs.readFileSync('js/core/loadScript.js', 'utf8');
+const implementation=nodes(loader,n=>n.type==='VariableDeclaration' && n.declarations.some(d=>['loadScriptOnce','loadScript'].includes(d.id.name))).map(n=>loader.slice(n.start,n.end)).join('\n');
 
 function harness(outcomes) {
     let attempted = 0, removed = 0;

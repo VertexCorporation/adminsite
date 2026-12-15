@@ -18,6 +18,7 @@
   grid-column: 1/-1;
 }
 #manual-models-list-container {
+  min-height: 70px;
   max-height: none;
 }
 .model-menu {
@@ -57,6 +58,14 @@
   background: transparent;
 }
 @media (max-width: 767px) {
+  /* The admin action row mounts with the deferred catalog controller. */
+  .admin-mode
+    #tab-models[data-workspace^='models.library']
+    .panel-section-title:not(:has(.model-workspace-actions))::after {
+    content: '';
+    width: 100%;
+    height: var(--control-height);
+  }
   .model-workspace-actions {
     width: 100%;
   }

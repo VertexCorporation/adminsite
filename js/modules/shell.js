@@ -64,6 +64,12 @@ function expandModule(module, expanded) {
   const submenu = module.querySelector('.sidebar-submenu');
   if (!submenu) return;
   if (!expanded && submenu.contains(document.activeElement)) module.querySelector('.dock-btn').focus();
+  if (
+    module.classList.contains('expanded') === expanded &&
+    submenu.inert === !expanded &&
+    module.querySelector('.dock-btn').getAttribute('aria-expanded') === String(expanded)
+  )
+    return;
   module.classList.toggle('expanded', expanded);
   module.querySelector('.dock-btn').setAttribute('aria-expanded', String(expanded));
   submenu.inert = !expanded;
@@ -72,20 +78,21 @@ function expandModule(module, expanded) {
 export function refreshNavigation() {
   document.querySelectorAll('.nav-module').forEach((module) => {
     const button = module.querySelector('.dock-btn');
-    let available = button.style.display !== 'none';
-    module.querySelectorAll('[data-nav-panel]').forEach((child) => {
-      const keys = child.dataset.navPanel.split(',');
-      child.hidden = !keys.some(
-        (key) => (key !== 'system.deptPerms' || isPanelAdmin()) && getEffectivePanelLevel(key) !== 'none',
-      );
-      if (child.dataset.navAction === 'model-editor')
-        child.hidden = getEffectivePanelLevel('models.manage') !== 'write';
-      if (child.dataset.navAction === 'templates') child.hidden = !isPanelAdmin();
-      if (child.dataset.navAction === 'certificates') child.hidden = !isPanelAdmin();
+    const children = module.querySelectorAll('[data-nav-panel]');
+    let hasVisibleChild = false;
+    children.forEach((child) => {
+      let visible;
+      if (child.dataset.navAction === 'model-editor') visible = getEffectivePanelLevel('models.manage') === 'write';
+      else if (['templates', 'certificates'].includes(child.dataset.navAction)) visible = isPanelAdmin();
+      else
+        visible = child.dataset.navPanel
+          .split(',')
+          .some((key) => (key !== 'system.deptPerms' || isPanelAdmin()) && getEffectivePanelLevel(key) !== 'none');
+      child.toggleAttribute('hidden', !visible);
+      if (visible) hasVisibleChild = true;
     });
-    const children = [...module.querySelectorAll('[data-nav-panel]')];
-    available = available && (!children.length || children.some((child) => !child.hidden));
-    module.hidden = !available;
+    const available = button.style.display !== 'none' && (!children.length || hasVisibleChild);
+    module.toggleAttribute('hidden', !available);
     module.querySelectorAll('.catalog-subheading').forEach((heading) => {
       let next = heading.nextElementSibling,
         visible = false;
@@ -93,14 +100,12 @@ export function refreshNavigation() {
         if (next.matches('[data-nav-panel]') && !next.hidden) visible = true;
         next = next.nextElementSibling;
       }
-      heading.hidden = !visible;
+      heading.toggleAttribute('hidden', !visible);
     });
-    button
-      .querySelector('.nav-chevron')
-      ?.toggleAttribute('hidden', ![...module.querySelectorAll('[data-nav-panel]')].some((child) => !child.hidden));
+    button.querySelector('.nav-chevron')?.toggleAttribute('hidden', !hasVisibleChild);
     expandModule(module, available && button.classList.contains('active'));
   });
-  document.querySelectorAll('.sidebar-sub-btn').forEach((child) => child.removeAttribute('aria-current'));
+  document.querySelectorAll('.sidebar-sub-btn[aria-current]').forEach((child) => child.removeAttribute('aria-current'));
   const activeModule = document.querySelector('.nav-module .dock-btn.active')?.closest('.nav-module');
   const selected =
     activeModule?.querySelector('[data-nav-selected]:not([hidden])') ||
@@ -122,15 +127,17 @@ export function refreshNavigation() {
 function syncMobileDock() {
   // Reserve More, then fit 44px touch targets, 4px gaps and the dock's
   // padding/border inside the viewport's 12px side margins.
-  const capacity = Math.max(1, Math.floor((document.documentElement.clientWidth - 34) / 48) - 1);
+  const capacity = Math.max(1, Math.floor((window.innerWidth - 34) / 48) - 1);
   let visible = 0;
   document.querySelectorAll('[data-mobile-tab]').forEach((button) => {
     const source = document.querySelector(`.dock-btn[data-target="${button.dataset.mobileTab}"]`);
     const allowed = source && source.style.display !== 'none' && !source.closest('.nav-module')?.hidden;
-    button.hidden = !allowed || visible >= capacity;
+    button.toggleAttribute('hidden', !allowed || visible >= capacity);
     if (allowed && !button.hidden) visible++;
-    button.setAttribute('aria-current', source?.classList.contains('active') ? 'page' : 'false');
-    button.setAttribute('aria-label', source?.textContent.trim() || '');
+    const current = source?.classList.contains('active') ? 'page' : 'false';
+    const label = source?.textContent.trim() || '';
+    if (button.getAttribute('aria-current') !== current) button.setAttribute('aria-current', current);
+    if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
   });
 }
 
@@ -169,7 +176,7 @@ function initNavigation() {
         module?.querySelectorAll('[data-nav-selected]').forEach((el) => el.removeAttribute('data-nav-selected'));
         destination.setAttribute('data-nav-selected', '');
       }
-      document.querySelectorAll('.tab-panel,.dock-btn').forEach((el) => el.classList.remove('active'));
+      document.querySelectorAll('.tab-panel.active,.dock-btn.active').forEach((el) => el.classList.remove('active'));
       target.classList.add('active');
       button.classList.add('active');
       refreshNavigation();
@@ -179,11 +186,15 @@ function initNavigation() {
       update();
       if (changed && !restoringRoute) animateViewEntry(target);
     }
+    if (target.id === 'tab-system' && !destination) document.dispatchEvent(new Event('vertex:system-section'));
     if (target.id === 'tab-chat')
       document.dispatchEvent(new CustomEvent('vertex:workspace', { detail: { keys: ['chat.channels'] } }));
     if (target.id === 'tab-home')
       document.dispatchEvent(new CustomEvent('vertex:workspace', { detail: { keys: ['home'] } }));
-    if (changed) window.scrollTo({ top: 0, behavior: 'instant' });
+    // A deep link starts at the top. Avoid forcing layout while the
+    // loader is still covering a panel whose controls are being bound.
+    if (changed && !destination && !document.getElementById('app-loader'))
+      window.scrollTo({ top: 0, behavior: 'instant' });
   };
   const dock = document.createElement('nav');
   dock.className = 'mobile-bottom-dock';
@@ -346,7 +357,7 @@ function initNavigation() {
       route.panel = 'system.teamLog';
       route.action = 'honor';
     }
-    if (route.panel === 'home' || route.panel === 'chat') {
+    if (route.panel === 'home' || route.panel === 'chat' || route.panel === 'profile') {
       const tabButton = document.querySelector('.dock-btn[data-target="tab-' + route.panel + '"]');
       if (tabButton) {
         restoringRoute = true;
@@ -383,7 +394,6 @@ function initNavigation() {
   });
   window.addEventListener('popstate', restoreRoute);
   document.addEventListener('vertex:restore-route', restoreRoute);
-  document.addEventListener('vertex:departments', () => setTimeout(restoreRoute, 0));
   nav?.addEventListener('click', (event) => {
     const button = event.target.closest('.dock-btn');
     if (button) {
@@ -421,10 +431,10 @@ function initNavigation() {
     // leaves focus on the chosen control. Only keyboard activation moves it.
     const focusDestination = event.isTrusted && event.detail === 0;
     if (action === 'templates') document.dispatchEvent(new CustomEvent('vertex:application-templates'));
+    if (!document.getElementById('app-loader')) window.scrollTo({ top: 0, behavior: 'instant' });
     if (action === 'model-editor') {
       if (focusDestination) card?.focus({ preventScroll: true });
     } else {
-      window.scrollTo({ top: 0, behavior: 'instant' });
       if (action === 'certificates') document.dispatchEvent(new CustomEvent('vertex:certificate-selector'));
       else if (card && focusDestination) {
         card.tabIndex = -1;
@@ -489,7 +499,6 @@ function initNavigation() {
     }
   });
   document.addEventListener('vertex:close-navigation', () => closeSidebarDrawer());
-  document.addEventListener('vertex:departments', () => queueMicrotask(refreshNavigation));
   closeSidebarDrawer();
   syncTopbarTitle();
   if (!history.state?.vertexRoute && !new URLSearchParams(location.search).has('panel'))

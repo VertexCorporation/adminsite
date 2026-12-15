@@ -10,6 +10,10 @@
 .chat-main {
   min-width: 0;
 }
+/* Channel permissions determine whether the header action is visible. */
+.chat-layout .card-title-row {
+  min-block-size: var(--touch-target);
+}
 .chat-channel-list {
   display: flex;
   flex-direction: column;

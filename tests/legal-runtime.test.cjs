@@ -52,7 +52,7 @@ test('grouped Markdown editor defaults to console language, saves then translate
   assert.equal(get('list').querySelectorAll('button').length,1);assert.equal(get('locale').value,'tr');assert(!h.calls.some(c=>c.data.action==='history'));
   assert.equal(get('detail').hidden,false);assert.equal(get('publish').disabled,true);assert.doesNotMatch(get('html').value,/<h1>/);
   get('html').value='# Draft change\n\n**Bold legal clause**';get('html').dispatchEvent(new h.window.Event('input'));
-  get('preview-draft').click();assert.match(get('preview').srcdoc,/<strong>Bold legal clause<\/strong>/);
+  get('preview-draft').click();await tick();assert.match(get('preview').srcdoc,/<strong>Bold legal clause<\/strong>/);
   get('save').click();for(let i=0;i<6;i++)await tick();
   const saved=h.calls.find(c=>c.data.action==='save');assert.equal(saved.data.markdown,'# Draft change\n\n**Bold legal clause**');assert.equal(saved.data.html,undefined);
   assert(h.calls.some(c=>c.name==='translateLegalDocument'&&c.data.persist===true));assert.equal(h.state().published.html,published.html);

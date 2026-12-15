@@ -34,7 +34,20 @@ function loadFirestoreSDK() {
       };
       document.head.appendChild(script);
     });
-  firestoreSDK = attempt()
+  // On initial navigation let the browser paint the authorized view before
+  // it competes with the realtime SDK. A read after startup starts immediately.
+  const afterPaint = new Promise((resolve) => {
+    if (!document.getElementById('app-loader')) return resolve();
+    const deadline = setTimeout(resolve, 250);
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        clearTimeout(deadline);
+        resolve();
+      }),
+    );
+  });
+  firestoreSDK = afterPaint
+    .then(attempt)
     .catch(() => attempt())
     .catch((error) => {
       firestoreSDK = null;

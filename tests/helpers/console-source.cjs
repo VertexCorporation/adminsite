@@ -24,7 +24,7 @@ function readConsoleSource(file) {
     if (file === 'js/lang.js') {
         const dictionaries = `const LANG = {\n  tr: {\n${dictionarySource('tr')}\n  },\n  en: {\n${dictionarySource('en')}\n  }\n};\n`;
         const source = read(file);
-        return dictionaries + source.slice(source.indexOf('const supportedLang'));
+        return dictionaries + read('js/core/translateElements.js').replace('export function', 'function') + source.slice(source.indexOf('const supportedLang'));
     }
     if (file === 'js/modules/shell.js') return read(file) + '\n' + read('js/ui/surfaces.js') + '\n' + read('js/ui/appearance.js') + '\n' + read('js/ui/commandPalette.js');
     if (file === 'js/modules/models.js') {

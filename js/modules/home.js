@@ -370,12 +370,28 @@ function renderHome() {
   const technology = section(root, t.technologyEyebrow, t.technologyTitle, 'home-technology');
   paragraph(technology, t.technologyLead, 'home-section-intro');
   const techGrid = el('div', 'home-technology-grid');
+  const nearViewport =
+    typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver(
+          (entries, observer) => {
+            for (const { target, isIntersecting } of entries) {
+              if (!isIntersecting) continue;
+              target.src = target.dataset.src;
+              observer.unobserve(target);
+            }
+          },
+          { rootMargin: '240px' },
+        )
+      : null;
   for (const item of TECHNOLOGIES) {
     const card = el('article', 'home-tech-card');
     const brand = el('div', 'home-tech-brand');
     const mark = el('span', 'home-tech-logo');
     const logo = document.createElement('img');
-    logo.src = item.image;
+    if (nearViewport) {
+      logo.dataset.src = item.image;
+      nearViewport.observe(logo);
+    } else logo.src = item.image;
     logo.alt = '';
     logo.width = 25;
     logo.height = 25;
