@@ -131,6 +131,8 @@ function startConsole(blocking = false) {
     preload.href = url;
     document.head.append(preload);
   }
+  // Queue required styles before speculative workspace controllers.
+  const styles = loadStyles();
   const preloadManifest = document.querySelector('meta[name="vertex-preloads"]')?.content;
   const modules = preloadManifest ? JSON.parse(preloadManifest) : ['./bootstrap.js', './initializer.js', '../main.js'];
   if (blocking) {
@@ -163,7 +165,7 @@ function startConsole(blocking = false) {
     link.href = new URL(module, bootstrapURL).href;
     document.head.append(link);
   }
-  startup = Promise.all([loadStyles(), import(bootstrapURL.href), sdkReady])
+  startup = Promise.all([styles, import(bootstrapURL.href), sdkReady])
     .then(([, bootstrap]) => bootstrap.initializeConsole())
     .then(() => {
       if (document.documentElement.dataset.startupFailed === 'true') throw new Error('Console startup failed');

@@ -2,7 +2,7 @@
 const fragmentPath = document.querySelector('meta[name="vertex-fragments"]')?.content;
 const fragmentRoot = fragmentPath ? new URL(fragmentPath, location.href) : new URL('../../partials/', import.meta.url);
 
-export async function loadHtmlFragments(root = document, lang = document.documentElement?.lang) {
+export async function loadHtmlFragments(root = document, lang = document.documentElement?.lang, beforeMount) {
   const slots = [...root.querySelectorAll('template[data-fragment]')];
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15000);
@@ -47,6 +47,7 @@ export async function loadHtmlFragments(root = document, lang = document.documen
       }),
     );
     // Do not mount a partially fetched application or start its controllers.
+    if (beforeMount) await beforeMount;
     for (const { slot, content } of fragments) slot.replaceWith(content);
     return localized;
   } finally {

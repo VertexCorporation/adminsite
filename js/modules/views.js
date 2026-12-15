@@ -43,7 +43,10 @@ export function updateGridVisibleCounts(scope) {
 function measureGrids(grids) {
   // Measure the entire group before writing any columns. Interleaving reads
   // and writes forces another layout for each grid during a resize.
-  const layouts = [...grids].map((grid) => {
+  // Inactive tabs have no usable width. Measure them on activation,
+  // including system tabs that do not pass through showWorkspace.
+  const active = [...grids].filter((grid) => !grid.closest('.tab-panel:not(.active)'));
+  const layouts = active.map((grid) => {
     const visible = [...grid.children].filter((el) => !el.hidden && getComputedStyle(el).display !== 'none').length;
     const width = grid.getBoundingClientRect().width || window.innerWidth;
     const maximum = Math.max(1, Math.floor((width + 16) / 316));
@@ -89,6 +92,16 @@ export function initAdaptiveGrids() {
     observer.observe(grid, { childList: true });
     for (const card of grid.children) observer.observe(card, cardOptions);
   }
+  const activation = new MutationObserver((records) => {
+    for (const { target } of records) {
+      if (!target.classList.contains('active')) continue;
+      for (const grid of target.querySelectorAll('.grid-layout')) changed.add(grid);
+    }
+    if (changed.size) schedule();
+  });
+  for (const tab of document.querySelectorAll('.tab-panel')) {
+    activation.observe(tab, { attributes: true, attributeFilter: ['class'] });
+  }
   window.addEventListener(
     'resize',
     () => {
@@ -97,5 +110,7 @@ export function initAdaptiveGrids() {
     },
     { passive: true },
   );
-  updateGridVisibleCounts();
+  // Let the initial route and access rules settle before measuring.
+  resized = true;
+  schedule();
 }

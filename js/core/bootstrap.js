@@ -2,10 +2,14 @@ import { loadHtmlFragments } from './htmlFragments.js';
 import { getLang, translationsReady, translatePage } from '../lang.js';
 import { initDataExport } from '../modules/dataExport.js';
 
+const lang = getLang();
+// Parse the prelocalized bundle off-DOM during catalog loading. Do not
+// attach any nodes until the initial document translation has finished.
+const markup = loadHtmlFragments(document, lang, translationsReady);
+void markup.catch(() => {});
 await translationsReady;
 try {
-  const lang = getLang();
-  const localized = await loadHtmlFragments(document, lang);
+  const localized = await markup;
   if (!localized || lang !== getLang()) translatePage();
   initDataExport();
 } catch (error) {

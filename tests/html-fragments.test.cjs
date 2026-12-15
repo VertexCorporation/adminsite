@@ -4,6 +4,21 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
+test('prelocalized fragments parse in parallel but mount only after translation', async () => {
+    let release;
+    const ready = new Promise(resolve => {release = resolve;});
+    const h = harness(() => ({ok:true,json:async()=>({lang:'en',fragments:{
+        navigation:'<nav>Menu</nav>', 'panels/models':'<main>Models</main>'
+    }})}), null, null, '/fragments-{lang}.json');
+    const pending = h.load(undefined, 'en', ready);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(h.requests.length, 1);
+    assert.deepEqual(h.mounted, []);
+    release();
+    assert.equal(await pending, true);
+    assert.deepEqual(h.mounted, ['<nav>Menu</nav>', '<main>Models</main>']);
+});
+
 function harness(respond, fragmentPath = null, embeddedHTML = null, bundlePath = null) {
     const mounted = [], requests = [];
     const parse = html => ({ html, childElementCount: html.trim() ? 1 : 0,
