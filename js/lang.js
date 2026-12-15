@@ -1,13 +1,33 @@
+import { catalogPlans } from './core/catalogPlan.js';
 import { translateElements } from './core/translateElements.js';
 import tr from '../l10n/tr.js';
 import en from '../l10n/en.js';
 
 const LANG = typeof SPLIT_CATALOGS !== 'undefined' && SPLIT_CATALOGS ? {} : { tr, en };
-async function loadCatalog(lang) {
-  const base = document.querySelector('meta[name="vertex-catalogs"]').content;
-  const response = await fetch(new URL(lang + '.json', new URL(base, location.href)));
+const partial = new Map();
+const pending = new Map();
+async function loadCatalog(lang, initial = false) {
+  const meta = document.querySelector('meta[name="vertex-catalogs"]');
+  const plan = initial && meta.dataset?.plan;
+  const base = new URL(meta.content, location.href);
+  const filename = plan ? lang + '-' + plan : lang;
+  const response = await fetch(new URL(filename + '.json', base));
   if (!response.ok) throw new Error('Console translation download failed');
   LANG[lang] = await response.json();
+  if (plan) partial.set(lang, plan);
+  else partial.delete(lang);
+}
+
+function completeCatalog(lang) {
+  if (!pending.has(lang)) pending.set(lang, loadCatalog(lang).finally(() => pending.delete(lang)));
+  return pending.get(lang);
+}
+
+// An unrelated workspace or language change needs the full dictionary.
+// Concurrent controllers share the download. A failed request can be retried.
+export function prepareTranslations(id) {
+  const plan = partial.get(currentLang);
+  if (plan && !catalogPlans[plan].includes(id)) return completeCatalog(currentLang);
 }
 
 const supportedLang = (lang) => lang === 'tr' || lang === 'en';
@@ -38,7 +58,7 @@ let requestedLanguage;
 export async function setLang(lang) {
   const next = supportedLang(lang) ? lang : 'tr';
   requestedLanguage = next;
-  if (!LANG[next]) await loadCatalog(next);
+  if (!LANG[next] || partial.has(next)) await completeCatalog(next);
   if (requestedLanguage !== next) return;
   currentLang = next;
   try {
@@ -69,7 +89,8 @@ function dispatchLangChange() {
 let lastTranslatedTitle;
 export function translatePage() {
   document.documentElement.lang = currentLang;
-  translateElements(document, __);
+  const failed = document.documentElement.dataset.startupFailed === 'true';
+  translateElements(failed && partial.has(currentLang) ? document.getElementById('app-loader') : document, __);
   const titleKey = document.querySelector('title')?.getAttribute('data-i18n');
   // A page controller may own the title. Do not overwrite its dynamic title.
   if (
@@ -89,7 +110,7 @@ export function translatePage() {
 export const translationsReady = new Promise((resolve, reject) => {
   const ready = async () => {
     try {
-      if (!LANG[currentLang]) await loadCatalog(currentLang);
+      if (!LANG[currentLang]) await loadCatalog(currentLang, true);
       translatePage();
       resolve();
     } catch (error) {

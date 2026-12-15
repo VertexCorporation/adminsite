@@ -1,28 +1,17 @@
 'use strict';
+const fs = require('node:fs');
 const path = require('node:path');
-const { buildSync } = require('esbuild');
 
-// Resolve all compat services in one browser graph so their dependencies
-// are shared. Expose the same namespace to the deferred Firestore script.
+// Keep the official compat distributions in dependency order, including their
+// licenses. Firestore is still fetched only when a listener or query needs it.
 function consoleSDK() {
-  return buildSync({
-    stdin: {
-      resolveDir: path.resolve(__dirname, '..'),
-      contents: `
-        import firebase from 'firebase/compat/app';
-        import 'firebase/compat/auth';
-        import 'firebase/compat/functions';
-        import 'firebase/compat/app-check';
-        window.firebase = firebase;
-      `,
-    },
-    platform: 'browser',
-    format: 'iife',
-    target: 'es2022',
-    bundle: true,
-    minify: true,
-    legalComments: 'eof',
-    write: false,
-  }).outputFiles[0].text;
+  const root = path.dirname(require.resolve('firebase/package.json'));
+  return ['app', 'auth', 'functions', 'app-check']
+    .map((service) =>
+      fs
+        .readFileSync(path.join(root, `firebase-${service}-compat.js`), 'utf8')
+        .replace(/^\/\/# sourceMappingURL=.*$/gm, ''),
+    )
+    .join('\n;\n');
 }
 module.exports = { consoleSDK };

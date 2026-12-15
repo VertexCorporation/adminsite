@@ -52,6 +52,13 @@ async function finishRelease() {
   const builtHTML = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
   for (const lang of ['tr', 'en']) {
     const expected = JSON.stringify(require(path.join(root, 'l10n', lang + '.js')).default);
+    const { catalogPlans } = await import('../js/core/catalogPlan.js');
+    const { launchCatalog } = require('./launch-catalogs.cjs');
+    for (const plan of Object.keys(catalogPlans)) {
+      const target = path.join(out, manifest.prefix, 'catalogs', lang + '-' + plan + '.json');
+      const packed = JSON.stringify(launchCatalog(JSON.parse(expected), plan));
+      if (fs.readFileSync(target, 'utf8') !== packed) throw Error('Stale launch catalog: ' + plan);
+    }
     const file = path.join(out, manifest.prefix, 'catalogs', lang + '.json');
     if (fs.readFileSync(file, 'utf8') !== expected) throw Error('Stale translation catalog: ' + lang);
   }

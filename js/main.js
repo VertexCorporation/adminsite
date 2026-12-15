@@ -32,8 +32,10 @@ import { initUserMenu } from './modules/userMenu.js';
 import { initReportsModule } from './modules/reports.js';
 
 import { createFeatureRegistry } from './core/workspace-features.js';
+import { prepareTranslations } from './lang.js';
 import { workspaceDefinitions } from './core/workspace-definitions.js';
 const features = createFeatureRegistry(workspaceDefinitions, {
+  prepare: prepareTranslations,
   afterInit: () =>
     new Promise((resolve) => {
       let unsubscribe;

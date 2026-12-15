@@ -1,6 +1,6 @@
 // Import and bind a feature once per document. Session authorization remains
 // with the existing controllers; this registry only schedules UI code.
-export function createFeatureRegistry(definitions, { afterInit = () => {} } = {}) {
+export function createFeatureRegistry(definitions, { prepare, afterInit = () => {} } = {}) {
   const modules = new Map(),
     pending = new Map();
   const get = (id) => {
@@ -8,9 +8,8 @@ export function createFeatureRegistry(definitions, { afterInit = () => {} } = {}
     if (pending.has(id)) return pending.get(id);
     const definition = definitions.find((item) => item.id === id);
     if (!definition) return Promise.reject(new Error('Unknown workspace feature'));
-    const request = definition
-      .load()
-      .then(async (module) => {
+    const request = Promise.all([definition.load(), prepare?.(id)])
+      .then(async ([module]) => {
         module[definition.init]();
         // Auth listeners installed by an on-demand controller must receive
         // their initial state before its first read populates the screen.

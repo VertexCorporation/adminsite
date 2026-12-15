@@ -48,6 +48,15 @@ for (const lang of ['tr', 'en']) {
 }
 const compiled = {};
 async function finishRelease() {
+  const { catalogPlans } = await import('../js/core/catalogPlan.js');
+  const { launchCatalog } = require('./launch-catalogs.cjs');
+  for (const lang of ['tr', 'en']) {
+    const dictionary = require(path.join(root, 'l10n', lang + '.js')).default;
+    for (const plan of Object.keys(catalogPlans)) {
+      const target = path.join(catalogDir, lang + '-' + plan + '.json');
+      fs.writeFileSync(target, JSON.stringify(launchCatalog(dictionary, plan)));
+    }
+  }
   const modules = await require('./console-modules.cjs').consoleModules(root);
   for (const file of modules) {
     const relative = path.relative(path.join(root, 'compiled'), file.path);

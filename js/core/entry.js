@@ -1,3 +1,4 @@
+import { initialPlan } from './catalogPlan.js';
 import { loadScript } from './loadScript.js';
 import tr from '../../l10n/tr/common.js';
 import en from '../../l10n/en/common.js';
@@ -98,17 +99,12 @@ function startConsole(blocking = false) {
   if (!loader.isConnected) document.body.append(loader);
   // Preparing while someone types must not cover or replace the sign-in form.
   loader.hidden = !blocking;
-  // Start restoring a returning session while the UI is still being parsed.
-  // Only startApp may request access and expose an authorized workspace.
+  // The bundled SDK can register its services during markup preparation.
+  // Authentication and all protected calls still start in the initializer.
   const sdk = document.querySelector('meta[name="vertex-sdk"]');
   const sdkReady =
     sdk &&
-    loadScript(sdk.content, blocking ? 'high' : 'auto').then(() => {
-      const config = document.querySelector('meta[name="vertex-config"]')?.content;
-      if (blocking && config && !firebase.apps.length) {
-        firebase.initializeApp(JSON.parse(config));
-        firebase.auth();
-      }
+    loadScript(sdk.content).then(() => {
       sdk.dataset.loaded = 'true';
     });
   if (!sdk) {
@@ -122,10 +118,12 @@ function startConsole(blocking = false) {
   }
   // Download and parse modules while the private stylesheet loads. Preload
   // does not evaluate feature modules before their HTML has been mounted.
-  const catalogRoot = document.querySelector('meta[name="vertex-catalogs"]')?.content;
+  const catalog = document.querySelector('meta[name="vertex-catalogs"]');
+  const plan = initialPlan(new URLSearchParams(location.search).get('panel') || '');
+  if (catalog) catalog.dataset.plan = plan;
   const fragmentBundle = document.querySelector('meta[name="vertex-fragment-bundle"]')?.content;
   for (const url of [
-    catalogRoot && new URL(lang + '.json', new URL(catalogRoot, location.href)),
+    catalog && new URL(lang + '-' + plan + '.json', new URL(catalog.content, location.href)),
     fragmentBundle?.replace('{lang}', lang),
   ]) {
     if (!url) continue;
