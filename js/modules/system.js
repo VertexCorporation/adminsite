@@ -59,7 +59,7 @@ export function initSystemSections() {
         const show = selectedIds.has(id);
         const changed = card.hidden;
         card.hidden = !show;
-        if (active && show && changed) {
+        if (active && show && changed && !document.getElementById('app-loader')) {
           card.classList.remove('workspace-enter');
           void card.offsetWidth;
           card.classList.add('workspace-enter');

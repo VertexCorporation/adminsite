@@ -191,7 +191,10 @@ function initNavigation() {
       document.dispatchEvent(new CustomEvent('vertex:workspace', { detail: { keys: ['chat.channels'] } }));
     if (target.id === 'tab-home')
       document.dispatchEvent(new CustomEvent('vertex:workspace', { detail: { keys: ['home'] } }));
-    if (changed) window.scrollTo({ top: 0, behavior: 'instant' });
+    // A deep link starts at the top. Avoid forcing layout while the
+    // loader is still covering a panel whose controls are being bound.
+    if (changed && !destination && !document.getElementById('app-loader'))
+      window.scrollTo({ top: 0, behavior: 'instant' });
   };
   const dock = document.createElement('nav');
   dock.className = 'mobile-bottom-dock';
@@ -428,10 +431,10 @@ function initNavigation() {
     // leaves focus on the chosen control. Only keyboard activation moves it.
     const focusDestination = event.isTrusted && event.detail === 0;
     if (action === 'templates') document.dispatchEvent(new CustomEvent('vertex:application-templates'));
+    if (!document.getElementById('app-loader')) window.scrollTo({ top: 0, behavior: 'instant' });
     if (action === 'model-editor') {
       if (focusDestination) card?.focus({ preventScroll: true });
     } else {
-      window.scrollTo({ top: 0, behavior: 'instant' });
       if (action === 'certificates') document.dispatchEvent(new CustomEvent('vertex:certificate-selector'));
       else if (card && focusDestination) {
         card.tabIndex = -1;

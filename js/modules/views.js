@@ -110,7 +110,5 @@ export function initAdaptiveGrids() {
     },
     { passive: true },
   );
-  // Let the initial route and access rules settle before measuring.
-  resized = true;
-  schedule();
+  updateGridVisibleCounts();
 }

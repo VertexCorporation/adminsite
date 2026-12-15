@@ -34,6 +34,28 @@ test('adaptive grids batch resize events and measure before changing columns', a
   } finally { h.close(); }
 });
 
+test('inactive grids wait for tab activation and use the new width', async () => {
+  const h = harness('<section class="tab-panel"><div class="grid-layout"><article></article><article></article></div></section>', {
+    'js/modules/roles.js': { getEffectivePanelLevel: () => 'write' },
+  });
+  try {
+    const clock = frames(h.window);
+    const grid = h.document.querySelector('.grid-layout');
+    let reads = 0;
+    grid.getBoundingClientRect = () => { reads++; return {width: 700}; };
+    const views = await h.load('js/modules/views.js');
+    views.initAdaptiveGrids();
+    h.window.dispatchEvent(new h.window.Event('resize'));
+    clock.flush();
+    assert.equal(reads, 0);
+    grid.parentElement.classList.add('active');
+    await Promise.resolve();
+    clock.flush();
+    assert.equal(reads, 1);
+    assert.equal(grid.style.getPropertyValue('--panel-columns'), '2');
+  } finally { h.close(); }
+});
+
 test('growing popovers reposition once per frame and cancel work when closed', async () => {
   const h = harness('<button id="anchor">Menu</button>', {
     'js/utils/ui.js': { __: key => key, onLangChange: () => () => {} },
