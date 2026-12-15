@@ -1,3 +1,4 @@
+import { updateGridVisibleCounts } from './views.js';
 import { __, onLangChange } from '../utils/ui.js';
 import { isPanelAdmin, getEffectivePanelLevel } from './roles.js';
 const sections = {
@@ -53,16 +54,16 @@ export function initSystemSections() {
       )
       .join('');
     const selectedIds = new Set(sections[selected] || []);
+    const entering = [];
     for (const id of new Set(Object.values(sections).flat())) {
       const card = document.getElementById(id);
       if (card) {
         const show = selectedIds.has(id);
         const changed = card.hidden;
         card.hidden = !show;
-        if (active && show && changed && !document.getElementById('app-loader')) {
+        if (active && show && changed) {
           card.classList.remove('workspace-enter');
-          void card.offsetWidth;
-          card.classList.add('workspace-enter');
+          entering.push(card);
         }
       }
     }
@@ -76,6 +77,10 @@ export function initSystemSections() {
     });
     system.dataset.activeSection = selected || '';
     if (active) {
+      // Commit all card visibility changes before measuring the final grid.
+      // This also establishes the animation start state in a single layout.
+      updateGridVisibleCounts(system);
+      for (const card of entering) card.classList.add('workspace-enter');
       document.dispatchEvent(
         new CustomEvent('vertex:workspace', {
           detail: {

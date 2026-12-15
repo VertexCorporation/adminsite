@@ -152,12 +152,12 @@
 }
 
 @media (max-width: 720px) {
-  /* Keep the assignment form stable while the first user rows arrive.
+  /* Keep the assignment form stable while the first user row arrives.
      Only placeholders are limited. Real results can grow without clipping. */
   .dept-users-list {
-    min-block-size: 9rem;
+    min-block-size: 4.5rem;
   }
-  .dept-users-list .sk-list-item:nth-child(n + 3) {
+  .dept-users-list .sk-list-item:nth-child(n + 2) {
     display: none;
   }
 }
