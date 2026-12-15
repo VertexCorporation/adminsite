@@ -37,6 +37,80 @@ export function createContributorSurfaces({
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
   }
 
+  async function openGuardianInvitation(person) {
+    const card = openDrawer({
+      title: __('contributors.guardian_consent'),
+      titleKey: 'contributors.guardian_consent',
+      footerHTML: `<button type="submit" form="guardian-invitation-form" class="chrome-btn-primary" disabled>${__('contributors.save_btn')}</button>`,
+    });
+    const submit = card.closest('.vx-drawer').querySelector('button[type="submit"]');
+    card.innerHTML = `
+      <form id="guardian-invitation-form" class="form-stack">
+        <p role="status" data-guardian-message>${__('contributors.guardian_loading')}</p>
+        <div class="form-group-field">
+          <label for="guardian-name">${__('contributors.guardian_name')}</label>
+          <input id="guardian-name" name="guardianName" required maxlength="128" disabled>
+        </div>
+        <div class="form-group-field">
+          <label for="guardian-email">${__('contributors.guardian_email')}</label>
+          <input id="guardian-email" name="guardianEmail" type="email" required maxlength="254" disabled>
+        </div>
+        <label><input name="autoSend" type="checkbox" checked disabled> ${__('contributors.guardian_auto_send')}</label>
+        <button type="button" class="chrome-btn-outline" data-guardian-send hidden>${__('contributors.guardian_resend')}</button>
+      </form>`;
+    const form = card.querySelector('form');
+    const message = form.querySelector('[data-guardian-message]');
+    const send = form.querySelector('[data-guardian-send]');
+    const { guardianName, guardianEmail, autoSend } = form.elements;
+    const call = async (action, fields) => {
+      const { data } = await updateContributorApplicationFn({ contributorId: person.id, action, ...fields });
+      return data;
+    };
+    try {
+      const details = await call('getGuardianInvitation');
+      guardianName.value = details.guardianName;
+      guardianEmail.value = details.guardianEmail;
+      send.hidden = !details.guardianEmail || details.decision === 'approved';
+      for (const control of [guardianName, guardianEmail, autoSend, submit]) control.disabled = false;
+      message.textContent = '';
+    } catch (error) {
+      message.textContent = userErrorMessage(error);
+      return;
+    }
+    const apply = async (action, fields) => {
+      if (submit.disabled) return;
+      submit.disabled = send.disabled = true;
+      try {
+        const result = await call(action, fields);
+        if (result.status === 'delivery-failed') {
+          message.textContent = __('contributors.guardian_delivery_failed');
+          send.hidden = false;
+        } else {
+          if (form.isConnected) closeDrawer();
+          showToast(
+            () =>
+              result.status === 'dispatched' ? __('contributors.guardian_resent') : __('contributors.edit_updated'),
+            'success',
+          );
+        }
+        await fetchContributorsData();
+      } catch (error) {
+        message.textContent = userErrorMessage(error);
+      } finally {
+        submit.disabled = send.disabled = false;
+      }
+    };
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      void apply('updateGuardianInvitation', {
+        guardianName: guardianName.value,
+        guardianEmail: guardianEmail.value,
+        autoSend: autoSend.checked,
+      });
+    });
+    send.addEventListener('click', () => void apply('resendGuardianInvitation'));
+  }
+
   function openContributorEditor(contributor) {
     if (getEffectivePanelLevel('contributors.list') !== 'write') return;
     const card = openDrawer({
@@ -269,10 +343,7 @@ export function createContributorSurfaces({
         ['contributors.field_interview', formatCertificateDate(person.interviewDate)],
         ['cert.joined', person.joinedAt ? formatCertificateDate(person.joinedAt) : __('cert.not_joined')],
       ];
-      const guardianStatus =
-        person.guardianConsentStatus === 'pending' && person.guardianConsentExpiresAt <= Date.now()
-          ? 'expired'
-          : person.guardianConsentStatus;
+      const guardianStatus = person.guardianConsentStatus;
       const guardianLabels = {
         pending: 'contributors.guardian_pending',
         approved: 'contributors.guardian_approved',
@@ -299,29 +370,13 @@ export function createContributorSurfaces({
       body.append(roleHost);
       void mountPersonnelRole(roleHost, { application: person, prefix: 'application' });
       const footer = body.closest('.vx-drawer').querySelector('.vx-drawer-footer');
-      if (
-        getEffectivePanelLevel('contributors.list') === 'write' &&
-        person.isVertex !== true &&
-        ['pending', 'declined', 'expired'].includes(guardianStatus)
-      ) {
-        const resend = document.createElement('button');
-        resend.type = 'button';
-        resend.className = 'chrome-btn-outline';
-        resend.textContent = __('contributors.guardian_resend');
-        resend.onclick = async () => {
-          resend.disabled = true;
-          try {
-            await updateContributorApplicationFn({ contributorId: person.id, action: 'resendGuardianInvitation' });
-            showToast(() => __('contributors.guardian_resent'), 'success');
-            closeDrawer();
-            await fetchContributorsData();
-          } catch (error) {
-            showToast(() => userErrorMessage(error), 'error');
-          } finally {
-            resend.disabled = false;
-          }
-        };
-        body.append(resend);
+      if (getEffectivePanelLevel('contributors.list') === 'write') {
+        const manage = document.createElement('button');
+        manage.type = 'button';
+        manage.className = 'chrome-btn-outline';
+        manage.textContent = __('contributors.guardian_manage');
+        manage.onclick = () => void openGuardianInvitation(person);
+        body.append(manage);
       }
       if (isPanelAdmin() && person.isVertex === true) {
         const retry = document.createElement('button');
