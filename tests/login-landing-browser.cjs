@@ -21,6 +21,22 @@ const server = http.createServer((req, res) => {
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? {executablePath:process.env.CHROME_PATH} : {}) });
   try {
     const base = 'http://127.0.0.1:' + server.address().port;
+    // Exercise the shipped SDK without a signed-in account or any service traffic.
+    {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      await page.route('**/*', route => route.abort());
+      const {prefix} = JSON.parse(fs.readFileSync(path.join(dist, 'release.json'), 'utf8'));
+      await page.addScriptTag({path:path.join(dist, prefix, 'console-sdk.js')});
+      assert.deepEqual(await page.evaluate(() => [
+        typeof firebase.initializeApp, typeof firebase.auth, typeof firebase.auth.GoogleAuthProvider,
+        typeof firebase.auth.OAuthProvider, typeof firebase.functions, typeof firebase.appCheck,
+        typeof firebase.firestore, firebase.apps.length
+      ]), ['function','function','function','function','function','function','undefined',0]);
+      await page.addScriptTag({path:path.join(path.dirname(require.resolve('firebase/package.json')), 'firebase-firestore-compat.js')});
+      assert.equal(await page.evaluate(() => typeof firebase.firestore), 'function');
+      await context.close();
+    }
     for (const mode of ['email', 'google', 'apple', 'returning', 'signed-out-returning', 'hint-only', 'startup-error']) {
       const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
       const page = await context.newPage(), errors = [], sdk = [];

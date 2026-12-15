@@ -98,12 +98,17 @@ function startConsole(blocking = false) {
   if (!loader.isConnected) document.body.append(loader);
   // Preparing while someone types must not cover or replace the sign-in form.
   loader.hidden = !blocking;
-  // The bundled SDK can register its services during markup preparation.
-  // Authentication and all protected calls still start in the initializer.
+  // Start restoring a returning session while the UI is still being parsed.
+  // Only startApp may request access and expose an authorized workspace.
   const sdk = document.querySelector('meta[name="vertex-sdk"]');
   const sdkReady =
     sdk &&
-    loadScript(sdk.content).then(() => {
+    loadScript(sdk.content, blocking ? 'high' : 'auto').then(() => {
+      const config = document.querySelector('meta[name="vertex-config"]')?.content;
+      if (blocking && config && !firebase.apps.length) {
+        firebase.initializeApp(JSON.parse(config));
+        firebase.auth();
+      }
       sdk.dataset.loaded = 'true';
     });
   if (!sdk) {
