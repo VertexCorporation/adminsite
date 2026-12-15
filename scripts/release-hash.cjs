@@ -12,6 +12,7 @@ function releaseHash(root, files) {
     'scripts/launch-catalogs.cjs',
     'scripts/localized-fragments.cjs',
     'scripts/console-styles.cjs',
+    'scripts/screen-bundles.cjs',
     'scripts/console-sdk.cjs',
     'scripts/console-modules.cjs',
     'scripts/release-hash.cjs',

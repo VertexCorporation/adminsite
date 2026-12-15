@@ -1,3 +1,4 @@
+import { initialScreen } from './screenPlan.js';
 import { initialPlan } from './catalogPlan.js';
 import { loadScript } from './loadScript.js';
 import tr from '../../l10n/tr/common.js';
@@ -43,11 +44,15 @@ document.documentElement.dataset.loginReady = 'true';
 let startup,
   ready = false,
   replayPending = false;
-function loadStyles() {
+function loadStyles(screenRoot) {
   const template = document.getElementById('console-styles');
   if (!template) return Promise.resolve();
   const pending = [...template.content.querySelectorAll('link')].map((source) => {
     const link = source.cloneNode(true);
+    if (screenRoot && link.href.endsWith('/console.css')) {
+      link.dataset.completeStyles = link.href;
+      link.href = screenRoot + 'console.css';
+    }
     // Third-party typography is optional; an unavailable font must never
     // prevent session recovery or leave the sign-in action waiting.
     if (link.rel !== 'stylesheet' || new URL(link.href, location.href).origin !== location.origin) {
@@ -119,9 +124,16 @@ function startConsole(blocking = false) {
   // Download and parse modules while the private stylesheet loads. Preload
   // does not evaluate feature modules before their HTML has been mounted.
   const catalog = document.querySelector('meta[name="vertex-catalogs"]');
-  const plan = initialPlan(new URLSearchParams(location.search).get('panel') || '');
+  const params = new URLSearchParams(location.search);
+  const panel = params.get('panel') || '';
+  const action = params.get('view');
+  const plan = initialPlan(panel);
+  const screens = document.querySelector('meta[name="vertex-screens"]')?.content;
+  const screenRoot = screens && screens + initialScreen(panel, action) + '/';
   if (catalog) catalog.dataset.plan = plan;
-  const fragmentBundle = document.querySelector('meta[name="vertex-fragment-bundle"]')?.content;
+  const fragments = document.querySelector('meta[name="vertex-fragment-bundle"]');
+  if (screenRoot && fragments) fragments.content = screenRoot + 'fragments-{lang}.json';
+  const fragmentBundle = fragments?.content;
   for (const url of [
     catalog && new URL(lang + '-' + plan + '.json', new URL(catalog.content, location.href)),
     fragmentBundle?.replace('{lang}', lang),
@@ -137,9 +149,6 @@ function startConsole(blocking = false) {
   const preloadManifest = document.querySelector('meta[name="vertex-preloads"]')?.content;
   const modules = preloadManifest ? JSON.parse(preloadManifest) : ['./bootstrap.js', './initializer.js', '../main.js'];
   if (blocking) {
-    const params = new URLSearchParams(location.search);
-    const panel = params.get('panel') || '';
-    const action = params.get('view');
     let feature;
     if (panel.startsWith('origin.') || panel === 'models.origin') feature = 'origin';
     if (panel === 'models.library' || panel === 'models.manage') feature = 'models';
@@ -166,7 +175,7 @@ function startConsole(blocking = false) {
     link.href = new URL(module, bootstrapURL).href;
     document.head.append(link);
   }
-  startup = Promise.all([loadStyles(), import(bootstrapURL.href), sdkReady])
+  startup = Promise.all([loadStyles(screenRoot), import(bootstrapURL.href), sdkReady])
     .then(([, bootstrap]) => bootstrap.initializeConsole())
     .then(() => {
       if (document.documentElement.dataset.startupFailed === 'true') throw new Error('Console startup failed');

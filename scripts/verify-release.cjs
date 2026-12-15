@@ -49,6 +49,14 @@ async function finishRelease() {
     for (const module of files.filter((file) => file.endsWith('.js')))
       if (map['/' + module] !== '/' + manifest.prefix + '/' + module) throw Error('Missing release import: ' + module);
   }
+  const { screenBundles, screenStyles } = require('./screen-bundles.cjs');
+  function verifyScreens(entries) {
+    for (const [file, expected] of Object.entries(entries)) {
+      const actual = fs.readFileSync(path.join(out, manifest.prefix, 'screens', file), 'utf8');
+      if (actual !== expected) throw Error('Stale screen asset: ' + file);
+    }
+  }
+  verifyScreens(screenStyles(root, fs.readFileSync(path.join(root, 'index.html'), 'utf8')));
   const builtHTML = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
   for (const lang of ['tr', 'en']) {
     const expected = JSON.stringify(require(path.join(root, 'l10n', lang + '.js')).default);
@@ -80,6 +88,7 @@ async function finishRelease() {
   for (const lang of ['tr', 'en']) {
     const source = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
     const bundle = require('./localized-fragments.cjs').localizedFragments(root, source, lang);
+    verifyScreens(screenBundles(bundle));
     const packed = fs.readFileSync(path.join(out, manifest.prefix, 'fragments-' + lang + '.json'), 'utf8');
     if (packed !== JSON.stringify(bundle)) throw Error('Stale markup bundle: ' + lang);
     for (const name of Object.keys(bundle.fragments))

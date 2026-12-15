@@ -32,10 +32,11 @@ import { initUserMenu } from './modules/userMenu.js';
 import { initReportsModule } from './modules/reports.js';
 
 import { createFeatureRegistry } from './core/workspace-features.js';
+import { prepareScreen } from './core/screenLoader.js';
 import { prepareTranslations } from './lang.js';
 import { workspaceDefinitions } from './core/workspace-definitions.js';
 const features = createFeatureRegistry(workspaceDefinitions, {
-  prepare: prepareTranslations,
+  prepare: (id) => Promise.all([prepareTranslations(id), prepareScreen(id)]),
   afterInit: () =>
     new Promise((resolve) => {
       let unsubscribe;

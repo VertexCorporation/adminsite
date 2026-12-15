@@ -37,6 +37,15 @@ for (const name of [
 }
 // Account activation remains a small independent entry point using the same release.
 let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const { screenBundles, screenStyles } = require('./screen-bundles.cjs');
+function writeScreens(entries) {
+  for (const [file, contents] of Object.entries(entries)) {
+    const target = path.join(out, prefix, 'screens', file);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, contents);
+  }
+}
+writeScreens(screenStyles(root, html));
 const consoleCSS = require('./console-styles.cjs').consoleStyles(root, html);
 fs.writeFileSync(path.join(out, prefix, 'console.css'), consoleCSS);
 fs.writeFileSync(path.join(out, prefix, 'console-sdk.js'), require('./console-sdk.cjs').consoleSDK());
@@ -151,11 +160,12 @@ async function finishRelease() {
   // workspace markup in parallel with the console code and its stylesheet.
   for (const lang of ['tr', 'en']) {
     const bundle = require('./localized-fragments.cjs').localizedFragments(root, html, lang);
+    writeScreens(screenBundles(bundle));
     fs.writeFileSync(path.join(out, prefix, 'fragments-' + lang + '.json'), JSON.stringify(bundle));
   }
   html = html.replace(
     '</head>',
-    `<meta name="vertex-fragment-bundle" content="/${prefix}/fragments-{lang}.json"></head>`,
+    `<meta name="vertex-screens" content="/${prefix}/screens/"><meta name="vertex-fragment-bundle" content="/${prefix}/fragments-{lang}.json"></head>`,
   );
   fs.writeFileSync(path.join(out, 'index.html'), html);
   let activation = fs.readFileSync(path.join(root, 'customer-activate.html'), 'utf8');

@@ -1,13 +1,32 @@
 'use strict';
 const path = require('node:path');
 const { buildSync } = require('esbuild');
+const fs = require('node:fs');
+const owners = {
+  'css/modules/chat.css': 'chat',
+  'css/modules/models.css': 'models',
+  'css/modules/events.css': 'events',
+  'css/modules/events-base.css': 'events',
+  'css/modules/beacons.css': 'beacons',
+  'css/modules/origin.css': 'origin',
+  'css/legal.css': 'legal',
+};
 // Keep the exact source order: the last matching rule still wins.
-function consoleStyles(root, html) {
+function consoleStyles(root, html, ids) {
   const template = html.match(/<template id="console-styles">([\s\S]*?)<\/template>/)[1];
   const paths = [...template.matchAll(/<link rel="stylesheet" href="(css\/[^"]+)"\s*\/>/g)].map((match) => match[1]);
   if (!paths.length) throw Error('Console styles missing');
+  const selected = ids
+    ? paths
+        .flatMap((file) => {
+          if (file !== 'css/modules.css') return [file];
+          const source = fs.readFileSync(path.join(root, file), 'utf8');
+          return Array.from(source.matchAll(/@import url\('\.\/(.+?)'\);/g), (match) => 'css/' + match[1]);
+        })
+        .filter((file) => !owners[file] || ids.includes(owners[file]))
+    : paths;
   return buildSync({
-    stdin: { contents: paths.map((file) => `@import '${file}';`).join('\n'), resolveDir: root, loader: 'css' },
+    stdin: { contents: selected.map((file) => `@import '${file}';`).join('\n'), resolveDir: root, loader: 'css' },
     outfile: path.join(root, 'console.css'),
     loader: { '.ttf': 'file', '.woff2': 'file', '.woff': 'file' },
     assetNames: 'assets/fonts/[name]',

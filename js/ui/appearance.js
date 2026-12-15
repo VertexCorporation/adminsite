@@ -123,9 +123,9 @@ export function initTopbarMenus() {
   });
 }
 
-export function initFileControls() {
+export function initFileControls(root = document) {
   const controls = [];
-  document.querySelectorAll('input[type="file"]').forEach((input) => {
+  root.querySelectorAll('input[type="file"]').forEach((input) => {
     const wrapper = document.createElement('div');
     wrapper.className = 'file-control';
     const button = document.createElement('button');
@@ -149,5 +149,5 @@ export function initFileControls() {
     controls.push(paint);
     paint();
   });
-  onLangChange(() => controls.forEach((paint) => paint()));
+  if (controls.length) onLangChange(() => controls.forEach((paint) => paint()));
 }
