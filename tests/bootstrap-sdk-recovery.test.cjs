@@ -10,11 +10,13 @@ const loader = fs.readFileSync('js/core/loadScript.js', 'utf8');
 const implementation=nodes(loader,n=>n.type==='VariableDeclaration' && n.declarations.some(d=>['loadScriptOnce','loadScript'].includes(d.id.name))).map(n=>loader.slice(n.start,n.end)).join('\n');
 
 function harness(outcomes) {
+    const urls = [];
     let attempted = 0, removed = 0;
     const document = {
         createElement() { return {remove() { removed++; }}; },
         head: {
             appendChild(script) {
+                urls.push(script.src);
                 attempted++;
                 queueMicrotask(() => {
                     if (outcomes.shift() === 'failure') script.onerror();
@@ -28,7 +30,7 @@ function harness(outcomes) {
         return 1;
     }, clearTimeout() {} };
     vm.runInNewContext(implementation + '\nglobalThis.loadScriptForTest = loadScript;', context);
-    return { load: context.loadScriptForTest, get attempted() { return attempted; }, get removed() { return removed; } };
+    return { urls, load: context.loadScriptForTest, get attempted() { return attempted; }, get removed() { return removed; } };
 }
 
 test('a transient failed Firebase SDK request retries and then starts', async () => {
@@ -52,4 +54,12 @@ test('bootstrap diagnostic stages are non-sensitive and the authz fallback is de
     const main = fs.readFileSync('js/main.js', 'utf8');
     assert.match(main, /let revision\s*=\s*access\.authzVersion\s*\?\?\s*0/);
     assert.doesNotMatch(main, /ownProfile\?\./);
+});
+
+test('the bundled SDK retry avoids a cached HTML fallback', async () => {
+    const h = harness(['failure', 'success']);
+    const path = '/assets/runtime/abcdef/console-sdk.js';
+    await h.load(path);
+    assert.equal(h.urls[0], path);
+    assert.ok(h.urls[1].startsWith(path + '?retry='));
 });

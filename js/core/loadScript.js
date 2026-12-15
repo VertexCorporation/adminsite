@@ -27,7 +27,9 @@ const loadScript = async (url) => {
   let lastError;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      await loadScriptOnce(url);
+      // A stale edge can cache the HTML fallback under a new release's SDK URL.
+      const refresh = attempt > 0 && url.startsWith('/assets/runtime/') && url.endsWith('/console-sdk.js');
+      await loadScriptOnce(refresh ? `${url}?retry=${Date.now()}` : url);
       return;
     } catch (error) {
       lastError = error;
