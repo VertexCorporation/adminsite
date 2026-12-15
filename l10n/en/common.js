@@ -258,6 +258,9 @@ export default {
   'cert.recipient': 'Recipient',
   'cert.email': 'Email',
   'cert.type': 'Certificate',
+  'cert.resend': 'Resend a copy',
+  'cert.resend_warn':
+    'The previous email may have arrived. This sends the same certificate again with its original date and verification link.',
   'cert.effect': 'Confirmation requests certificate delivery. Processing does not mean delivered.',
   'cert.date_help': 'Enter the actual joining date. Application and interview dates are not joining dates.',
   'cert.empty': 'No certificate records',
