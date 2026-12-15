@@ -4,6 +4,7 @@ import tr from '../l10n/tr.js';
 import en from '../l10n/en.js';
 
 const LANG = typeof SPLIT_CATALOGS !== 'undefined' && SPLIT_CATALOGS ? {} : { tr, en };
+const supportedLang = (lang) => lang === 'tr' || lang === 'en';
 const partial = new Map();
 const pending = new Map();
 async function loadCatalog(lang, initial = false) {
@@ -33,7 +34,6 @@ export function prepareTranslations(id) {
   if (plan && !catalogPlans[plan].includes(id)) return completeCatalog(currentLang);
 }
 
-const supportedLang = (lang) => lang === 'tr' || lang === 'en';
 let currentLang = 'tr';
 try {
   const stored = localStorage.getItem('siteLang');
