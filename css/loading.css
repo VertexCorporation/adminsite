@@ -159,8 +159,9 @@
   height: 12px;
 }
 
-/* Yerleşim bozulmasın: skeleton konteynerleri aria-busy alır */
-[aria-busy='true'] {
+/* Reserve the directory header and first result while data arrives. */
+#directory-list {
+  min-height: 106px;
 }
 
 /* ---------- Boş durum / hata durumları ---------- */

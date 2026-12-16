@@ -48,7 +48,9 @@ const server = http.createServer((req, res) => {
           const fading = card.parentElement.getAnimations().length;
           const placeholder = getComputedStyle(card, '::before').content;
           await Promise.all(host.getAnimations({subtree:true}).map(animation => animation.finished));
-          return { sweep, clip, fading, placeholder, finalClip:getComputedStyle(card).clipPath };
+          card.style.width = '180px';
+          await frame();
+          return { sweep, clip, fading, placeholder, finalClip:getComputedStyle(card).clipPath, width:card.getBoundingClientRect().width };
         });
         assert.equal(effects.sweep, reducedMotion === 'reduce' ? 'none' : 'workspaceSweep');
         assert.equal(effects.placeholder, 'none');
@@ -56,6 +58,7 @@ const server = http.createServer((req, res) => {
         if (reducedMotion === 'reduce') assert.equal(effects.clip, 'none');
         else assert.match(effects.clip, /^inset\(0px [1-9][.\d]*px [1-9][.\d]*px/);
         assert.equal(effects.finalClip, 'none');
+        assert.equal(effects.width, 180);
         for (const selector of ['people-table-wrap', 'contributor-table-rows']) {
           for (const identical of [true, false]) {
             const result = await page.evaluate(({ selector, identical }) => {

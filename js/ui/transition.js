@@ -288,18 +288,14 @@ export function observePanelMotion(root) {
       const dy = box.blockSize - old.blockSize;
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 3) continue;
       running.get(target)?.cancel();
-      // Reveal growing edges without stretching text. Limit compression
-      // recovery for large collapses such as paginated result lists.
-      const start = {
-        clipPath: 'inset(0 ' + Math.max(0, dx) + 'px ' + Math.max(0, dy) + 'px 0 round var(--radius-md))',
-        scale:
-          Math.min(1.06, Math.max(1, old.inlineSize / box.inlineSize)) +
-          ' ' +
-          Math.min(1.06, Math.max(1, old.blockSize / box.blockSize)),
-        transformOrigin: 'top left',
-      };
+      // Never scale a shrinking card past the grid boundary. The viewport
+      // can shrink mid-flight on rotation or when opening the sidebar.
+      if (dx <= 0 && dy <= 0) continue;
       const motion = target.animate(
-        [start, { clipPath: 'inset(0 0 0 0 round var(--radius-md))', scale: '1 1', transformOrigin: 'top left' }],
+        [
+          { clipPath: 'inset(0 ' + Math.max(0, dx) + 'px ' + Math.max(0, dy) + 'px 0 round var(--radius-md))' },
+          { clipPath: 'inset(0 0 0 0 round var(--radius-md))' },
+        ],
         { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' },
       );
       running.set(target, motion);
