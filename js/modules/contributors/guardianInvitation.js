@@ -1,95 +1,120 @@
-import { openDrawer, closeDrawer } from '../shell.js';
 import { showToast, userErrorMessage, __ } from '../../utils/ui.js';
 import { updateContributorApplicationFn } from '../../core/firebase.js';
 
-export async function openGuardianInvitation(person, fetchContributorsData) {
-  const card = openDrawer({
-    title: __('contributors.guardian_consent'),
-    titleKey: 'contributors.guardian_consent',
-    footerHTML: `<button type="submit" form="guardian-invitation-form" class="chrome-btn-primary" disabled>${__('contributors.save_btn')}</button>`,
-  });
-  const submit = card.closest('.vx-drawer').querySelector('button[type="submit"]');
-  card.innerHTML = `
-      <form id="guardian-invitation-form" class="form-stack">
-        <p role="status" data-guardian-message>${__('contributors.guardian_loading')}</p>
-        <div class="form-group-field">
-          <label for="guardian-name">${__('contributors.guardian_name')}</label>
-          <input id="guardian-name" name="guardianName" required maxlength="128" disabled>
-        </div>
-        <div class="form-group-field">
-          <label for="guardian-email">${__('contributors.guardian_email')}</label>
-          <input id="guardian-email" name="guardianEmail" type="email" required maxlength="254" disabled>
-        </div>
-        <label><input name="autoSend" type="checkbox" checked disabled> ${__('contributors.guardian_auto_send')}</label>
-        <button type="button" class="chrome-btn-outline" data-guardian-send hidden>${__('contributors.guardian_resend')}</button>
-      </form>`;
-  const form = card.querySelector('form');
-  const message = form.querySelector('[data-guardian-message]');
+export async function mountGuardianInvitation(host, person, refresh) {
+  host.innerHTML = `
+    <form class="form-stack" aria-labelledby="guardian-title" aria-busy="true">
+      <h4 id="guardian-title" data-i18n="contributors.guardian_details">${__('contributors.guardian_details')}</h4>
+      <p class="form-hint" data-decision hidden></p>
+      <div class="form-group-field">
+        <label for="guardian-name" data-i18n="contributors.guardian_name">${__('contributors.guardian_name')}</label>
+        <input id="guardian-name" name="guardianName" autocomplete="off" required maxlength="128" disabled>
+      </div>
+      <div class="form-group-field">
+        <label for="guardian-email" data-i18n="contributors.guardian_email">${__('contributors.guardian_email')}</label>
+        <input id="guardian-email" name="guardianEmail" type="email" autocomplete="off" required maxlength="254" disabled>
+      </div>
+      <label><input name="autoSend" type="checkbox" checked disabled> <span data-i18n="contributors.guardian_auto_send">${__('contributors.guardian_auto_send')}</span></label>
+      <p role="status" hidden></p>
+      <button type="submit" class="chrome-btn-primary" data-i18n="contributors.save_btn" disabled>${__('contributors.save_btn')}</button>
+      <button type="button" class="chrome-btn-outline" data-guardian-send data-i18n="contributors.guardian_resend" hidden>${__('contributors.guardian_resend')}</button>
+    </form>`;
+  const form = host.querySelector('form');
+  const message = form.querySelector('[role=status]');
+  const status = form.querySelector('[data-decision]');
   const send = form.querySelector('[data-guardian-send]');
+  const submit = form.querySelector('[type=submit]');
   const { guardianName, guardianEmail, autoSend } = form.elements;
   const call = async (action, fields) => {
     const { data } = await updateContributorApplicationFn({ contributorId: person.id, action, ...fields });
     return data;
   };
-  let savedEmail, savedName;
-  const dirty = () => guardianEmail.value !== savedEmail || guardianName.value !== savedName;
-  form.addEventListener('input', () => {
-    send.disabled = submit.disabled || dirty();
+  let savedEmail,
+    savedName,
+    decision,
+    busy = true;
+  const dirty = () =>
+    guardianEmail.value.trim().toLowerCase() !== savedEmail || guardianName.value.trim() !== savedName;
+  function sync() {
+    submit.disabled = busy || !dirty();
+    send.hidden = !savedEmail || decision === 'approved';
+    send.disabled = busy || dirty();
+    const key = {
+      pending: 'contributors.guardian_pending',
+      approved: 'contributors.guardian_approved',
+      declined: 'contributors.guardian_declined',
+      expired: 'contributors.guardian_expired',
+    }[decision];
+    status.hidden = !key;
+    if (key) {
+      status.dataset.i18n = key;
+      status.textContent = __(key);
+    }
+  }
+  function setBusy(value) {
+    busy = value;
+    form.setAttribute('aria-busy', String(value));
+    for (const control of [guardianName, guardianEmail, autoSend]) control.disabled = value;
+    sync();
+  }
+  function showError(text) {
+    message.hidden = false;
+    message.textContent = text;
+  }
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    void apply('updateGuardianInvitation', {
+      guardianName: guardianName.value.trim(),
+      guardianEmail: guardianEmail.value.trim().toLowerCase(),
+      autoSend: autoSend.checked,
+    });
   });
   try {
     const details = await call('getGuardianInvitation');
+    if (!form.isConnected) return;
     savedName = guardianName.value = details.guardianName || '';
-    savedEmail = guardianEmail.value = details.guardianEmail || '';
-    send.hidden = !details.guardianEmail || details.decision === 'approved';
-    for (const control of [guardianName, guardianEmail, autoSend, submit]) control.disabled = false;
-    message.textContent = '';
+    savedEmail = guardianEmail.value = (details.guardianEmail || '').trim().toLowerCase();
+    decision = details.decision || person.guardianConsentStatus;
+    setBusy(false);
   } catch (error) {
-    message.textContent = userErrorMessage(error);
+    if (!form.isConnected) return;
+    form.removeAttribute('aria-busy');
+    showError(userErrorMessage(error));
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.className = 'chrome-btn-outline';
     retry.textContent = __('common.retry');
-    retry.onclick = () => {
-      retry.disabled = true;
-      void openGuardianInvitation(person, fetchContributorsData);
-    };
+    retry.onclick = () => void mountGuardianInvitation(host, person, refresh);
     message.after(retry);
     return;
   }
-  const apply = async (action, fields) => {
-    if (submit.disabled || (action === 'resendGuardianInvitation' && dirty())) return;
-    submit.disabled = send.disabled = true;
+  form.addEventListener('input', sync);
+  send.addEventListener('click', () => {
+    if (!send.disabled && !send.hidden) void apply('resendGuardianInvitation');
+  });
+  async function apply(action, fields) {
+    if (busy) return;
+    setBusy(true);
+    message.hidden = true;
     try {
       const result = await call(action, fields);
-      if (result.status === 'delivery-failed') {
-        if (fields) {
-          savedEmail = fields.guardianEmail;
-          savedName = fields.guardianName;
-        }
-        message.textContent = __('contributors.guardian_delivery_failed');
-        send.hidden = false;
-      } else {
-        if (form.isConnected) closeDrawer();
+      if (fields) {
+        if (savedEmail !== fields.guardianEmail) decision = 'pending';
+        savedName = guardianName.value = fields.guardianName;
+        savedEmail = guardianEmail.value = fields.guardianEmail;
+      }
+      if (result.status === 'delivery-failed') showError(__('contributors.guardian_delivery_failed'));
+      else
         showToast(
-          () => (result.status === 'dispatched' ? __('contributors.guardian_resent') : __('contributors.edit_updated')),
+          () => __(result.status === 'dispatched' ? 'contributors.guardian_resent' : 'contributors.edit_updated'),
           'success',
         );
-      }
-      await fetchContributorsData();
+      await refresh();
     } catch (error) {
-      message.textContent = userErrorMessage(error);
+      showError(userErrorMessage(error));
     } finally {
-      submit.disabled = false;
-      send.disabled = dirty();
+      setBusy(false);
     }
-  };
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    void apply('updateGuardianInvitation', {
-      guardianName: guardianName.value,
-      guardianEmail: guardianEmail.value,
-      autoSend: autoSend.checked,
-    });
-  });
-  send.addEventListener('click', () => void apply('resendGuardianInvitation'));
+  }
 }

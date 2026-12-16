@@ -18,7 +18,12 @@ module.exports=async({page,selectTab,note,calls,payloads,setPeople,person,failMa
  setPeople([{...person,hasVerified:false,certificateDeliveryStatus:null}]);
  await page.evaluate(async()=>{await (await import('/js/modules/contributors.js')).fetchContributorsData();});
  await waitCrossfade();
- await page.locator('[data-details]').click();assert.equal(await page.locator('.vx-drawer details,.vx-drawer input[type=checkbox]').count(),0);
+ await page.locator('[data-details]').click();
+ // Verification stays in the toolbar. Only the inline guardian delivery option is a checkbox.
+ assert.equal(await page.locator('.vx-drawer details,.vx-drawer input[type=checkbox]:not([name=autoSend])').count(),0);
+ assert.equal(await page.locator('.vx-drawer #guardian-name').count(),1);
+ assert.equal(await page.locator('.vx-drawer #guardian-email[type=email]').count(),1);
+ assert.equal(await page.locator('.vx-drawer input[type=checkbox][name=autoSend]').isChecked(),true);
  await page.locator('[data-more]').click();await page.locator('[data-verify]').click();await page.waitForTimeout(200);assert.equal(count('togglecontributorverification'),1);assert.equal(payloads.find(p=>p.name==='togglecontributorverification').data.hasVerified,true);assert((await page.locator('.detail-list').innerText()).includes('Verified'));
  failVerify(true);await page.locator('[data-more]').click();await page.locator('[data-verify]').click();await page.waitForTimeout(200);assert((await page.locator('.detail-list').innerText()).includes('Verified'));failVerify(false);
  const beforeDelete=count('deletevertexcontributor');await page.locator('[data-more]').click();await page.locator('[data-delete]').click();assert.equal(count('deletevertexcontributor'),beforeDelete);await page.locator('.confirm-cancel').click();await page.waitForTimeout(210);

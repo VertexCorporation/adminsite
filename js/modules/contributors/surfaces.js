@@ -1,4 +1,4 @@
-import { openGuardianInvitation } from './guardianInvitation.js';
+import { mountGuardianInvitation } from './guardianInvitation.js';
 import { mountPersonnelRole } from '../personnelRole.js';
 import { contributorsStore } from '../../stores/areaStore.js';
 import { openCertificateEmailTemplates } from '../certificateEmailTemplates.js';
@@ -237,6 +237,7 @@ export function createContributorSurfaces({
   }
 
   function openContributorDetails(person) {
+    let guardianHost;
     let body,
       pending = false;
     function paint() {
@@ -270,15 +271,17 @@ export function createContributorSurfaces({
         ['contributors.field_interview', formatCertificateDate(person.interviewDate)],
         ['cert.joined', person.joinedAt ? formatCertificateDate(person.joinedAt) : __('cert.not_joined')],
       ];
-      const guardianStatus = person.guardianConsentStatus;
-      const guardianLabels = {
-        pending: 'contributors.guardian_pending',
-        approved: 'contributors.guardian_approved',
-        declined: 'contributors.guardian_declined',
-        expired: 'contributors.guardian_expired',
-      };
-      if (guardianLabels[guardianStatus])
-        rows.splice(4, 0, ['contributors.guardian_consent', __(guardianLabels[guardianStatus])]);
+      if (getEffectivePanelLevel('contributors.list') !== 'write') {
+        const guardianStatus = person.guardianConsentStatus;
+        const guardianLabels = {
+          pending: 'contributors.guardian_pending',
+          approved: 'contributors.guardian_approved',
+          declined: 'contributors.guardian_declined',
+          expired: 'contributors.guardian_expired',
+        };
+        if (guardianLabels[guardianStatus])
+          rows.splice(4, 0, ['contributors.guardian_consent', __(guardianLabels[guardianStatus])]);
+      }
       if (person.additionalEmail)
         rows.splice(2, 0, [__('contributors.ui.additionalAccountEmail'), person.additionalEmail]);
       body.innerHTML = `<dl class="detail-list">${rows.map(([label, value]) => `<div class="detail-row"><dt>${__(label)}</dt><dd>${escapeHTML(String(value ?? '—'))}</dd></div>`).join('')}</dl>${person.about ? `<p class="drawer-bio">${escapeHTML(person.about)}</p>` : ''}<div class="contributor-links">${[
@@ -298,12 +301,13 @@ export function createContributorSurfaces({
       void mountPersonnelRole(roleHost, { application: person, prefix: 'application' });
       const footer = body.closest('.vx-drawer').querySelector('.vx-drawer-footer');
       if (getEffectivePanelLevel('contributors.list') === 'write') {
-        const manage = document.createElement('button');
-        manage.type = 'button';
-        manage.className = 'chrome-btn-outline';
-        manage.textContent = __('contributors.guardian_manage');
-        manage.onclick = () => void openGuardianInvitation(person, fetchContributorsData);
-        body.append(manage);
+        const firstMount = !guardianHost;
+        guardianHost ??= document.createElement('section');
+        guardianHost.className = 'people-drawer-section';
+        body.append(guardianHost);
+        if (firstMount) void mountGuardianInvitation(guardianHost, person, fetchContributorsData);
+      } else {
+        guardianHost = undefined;
       }
       if (isPanelAdmin() && person.isVertex === true) {
         const retry = document.createElement('button');
