@@ -253,11 +253,10 @@ export default {
   'contributors.field_birth_date': 'Doğum Tarihi',
   'contributors.guardian_consent': 'Veli onayı',
   'contributors.guardian_pending': 'Veli yanıtı bekleniyor',
-  'contributors.guardian_manage': 'Veli onayını yönet',
+  'contributors.guardian_details': 'Veli bilgileri',
   'contributors.guardian_name': 'Velinin adı ve soyadı',
   'contributors.guardian_email': 'Veli e-posta adresi',
   'contributors.guardian_auto_send': 'E-posta adresi değişince onay bağlantısını otomatik gönder',
-  'contributors.guardian_loading': 'Veli bilgileri yükleniyor…',
   'contributors.guardian_delivery_failed':
     'Yeni adres kaydedildi. E-posta sıraya alınamadı. Bağlantıyı yeniden gönderin.',
   'contributors.guardian_resend': 'Veli onay bağlantısını gönder',

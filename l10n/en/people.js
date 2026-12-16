@@ -251,11 +251,10 @@ export default {
   'contributors.field_birth_date': 'Date of Birth',
   'contributors.guardian_consent': 'Guardian approval',
   'contributors.guardian_pending': 'Awaiting guardian response',
-  'contributors.guardian_manage': 'Manage guardian approval',
+  'contributors.guardian_details': 'Guardian details',
   'contributors.guardian_name': 'Guardian full name',
   'contributors.guardian_email': 'Guardian email',
   'contributors.guardian_auto_send': 'Send an approval link automatically when the email changes',
-  'contributors.guardian_loading': 'Loading guardian details…',
   'contributors.guardian_delivery_failed':
     'The new address was saved. The email could not be queued. Send the link again.',
   'contributors.guardian_resend': 'Send guardian approval link',
