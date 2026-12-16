@@ -45,6 +45,15 @@ export async function openGuardianInvitation(person, fetchContributorsData) {
     message.textContent = '';
   } catch (error) {
     message.textContent = userErrorMessage(error);
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'chrome-btn-outline';
+    retry.textContent = __('common.retry');
+    retry.onclick = () => {
+      retry.disabled = true;
+      void openGuardianInvitation(person, fetchContributorsData);
+    };
+    message.after(retry);
     return;
   }
   const apply = async (action, fields) => {

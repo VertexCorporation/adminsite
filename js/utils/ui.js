@@ -69,6 +69,7 @@ export function userErrorMessage(error, context = '') {
     .replace('auth/', '');
   const reason = error?.details?.reason;
   const membershipMessages = {
+    'Guardian approval is required before approving or emailing this applicant.': 'contributors.certificate_guardian',
     'Guardian approval is required before activating this applicant.': 'contributors.activation_guardian',
     'Applicants must have reached their 14th birthday.': 'contributors.activation_age',
     'Birth date needs review.': 'contributors.activation_birth',
