@@ -1,3 +1,4 @@
+import { animateContent } from '../ui/transition.js';
 import { auth, consolePeopleCall } from '../core/firebase.js';
 import { isPanelAdmin } from './roles.js';
 import { openDrawer, closeDrawer, confirmDialog } from './shell.js';
@@ -43,7 +44,7 @@ export function initOriginModule() {
     const state = lists.get(kind),
       host = document.querySelector(`[data-origin-list="${kind}"]`);
     if (!host) return;
-    host.replaceChildren();
+    const content = document.createDocumentFragment();
     const query = document.querySelector(`[data-origin-search="${kind}"]`).value.trim().toLocaleLowerCase();
     const visible = state.rows.filter((row) =>
       [row.name, row.email, row.tier, row.status, row.uid].some((v) =>
@@ -54,8 +55,8 @@ export function initOriginModule() {
     );
     const head = e('div', '', 'origin-table-head');
     for (const key of ['person', 'level', 'state', 'ends', 'details']) head.append(e('span', t(key)));
-    host.append(head);
-    if (!visible.length) host.append(e('p', t('empty'), 'state-block'));
+    content.append(head);
+    if (!visible.length) content.append(e('p', t('empty'), 'state-block'));
     for (const row of visible) {
       const card = e('div', '', 'origin-console-row'),
         name = e('button', '', 'contributor-cell-name');
@@ -77,8 +78,9 @@ export function initOriginModule() {
       button.type = 'button';
       button.addEventListener('click', () => details(kind, row));
       card.append(button);
-      host.append(card);
+      content.append(card);
     }
+    host.replaceChildren(content);
     document.querySelector(`[data-origin-more="${kind}"]`).hidden = !state.cursor;
     document.querySelector(`[data-origin-list-hint="${kind}"]`).textContent =
       t('loaded') + ': ' + state.rows.length + (kind === 'members' ? ' · ' + t('membersHint') : '');
@@ -91,13 +93,23 @@ export function initOriginModule() {
     const generation = ++state.generation,
       host = document.querySelector(`[data-origin-list="${kind}"]`);
     host.setAttribute('aria-busy', 'true');
-    if (!more) host.replaceChildren(e('p', t('loading'), 'state-block'));
+    if (!more) {
+      const pending = e('div', '', 'origin-loading');
+      pending.append(
+        e('span', t('loading'), 'sr-only'),
+        e('span', '', 'skeleton sk-title'),
+        e('span', '', 'skeleton sk-text w-80'),
+        e('span', '', 'skeleton sk-text w-60'),
+      );
+      host.replaceChildren(pending);
+    }
     try {
       const data = await call({ action: 'list', kind, ...(more && state.cursor ? { afterId: state.cursor } : {}) });
       if (generation !== state.generation || !isPanelAdmin()) return;
       state.rows = more ? state.rows.concat(data.rows) : data.rows;
       state.cursor = data.nextCursor;
       render(kind);
+      if (!more) animateContent(host);
     } catch (error) {
       host.replaceChildren(e('p', userErrorMessage(error), 'state-block'));
     } finally {

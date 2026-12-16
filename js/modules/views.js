@@ -22,13 +22,13 @@ export function showWorkspace(tab, keys, action = '') {
   tab.dataset.workspace = next;
   if (changed && !enteringTab && !reducedMotion() && tab.classList.contains('active')) {
     for (const card of cards) {
-      if (!card.hidden && card.getClientRects().length)
+      if (!card.hidden && card.animate)
         card.animate(
           [
-            { opacity: 0.84, transform: 'translateY(3px)' },
+            { opacity: 0.45, transform: 'translateY(3px)' },
             { opacity: 1, transform: 'translateY(0)' },
           ],
-          { duration: 170, easing: 'cubic-bezier(.2,.8,.2,1)' },
+          { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' },
         );
     }
   }
@@ -48,6 +48,9 @@ function measureGrids(grids) {
   const active = [...grids].filter((grid) => !grid.closest('.tab-panel:not(.active)'));
   const layouts = active.map((grid) => {
     const visible = [...grid.children].filter((el) => !el.hidden && getComputedStyle(el).display !== 'none').length;
+    // A single visible card always spans the grid. Reading its width here
+    // would force layout just after changing workspace visibility.
+    if (visible < 2) return { grid, visible: String(visible), columns: '1' };
     const width = grid.getBoundingClientRect().width || window.innerWidth;
     const maximum = Math.max(1, Math.floor((width + 16) / 316));
     return { grid, visible: String(visible), columns: String(Math.max(1, Math.min(visible, maximum))) };

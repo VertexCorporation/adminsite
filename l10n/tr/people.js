@@ -6,6 +6,8 @@ export default {
   'team.remove_moderator': 'Moderatör görevini kaldır',
   'team.remove_moderator_confirm': 'Bu hesabın moderatör görevi kaldırılsın mı?',
   'team.personnel_empty': 'Moderatör bulunamadı. Bir üyeyi e-posta adresiyle arayabilirsiniz.',
+  'contributors.certificate_guardian':
+    'Sertifika göndermek için önce veli onayı alın. Veli bilgilerini kontrol edip onay bağlantısını gönderebilirsiniz.',
   'contributors.activation_guardian': 'Bu adayı Vertex’e eklemek için veli onayı gerekiyor.',
   'contributors.activation_age': 'Vertex üyeliği için adayın 14 yaşını doldurmuş olması gerekiyor.',
   'contributors.activation_birth': 'Üyeliği etkinleştirmeden önce başvurudaki doğum tarihini kontrol edin.',

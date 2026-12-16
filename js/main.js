@@ -1,3 +1,4 @@
+import { animateContent, observePanelMotion } from './ui/transition.js';
 import { configureSession, updateSession, onSessionReset, captureSession, sessionIsCurrent } from './core/session.js';
 import { initApprovedAccountSetup } from './modules/approvedAccountSetup.js';
 import { createWorkspaceLoader } from './utils/workspace-loader.js';
@@ -73,11 +74,11 @@ const stopListeningForScheduledTasks = () => features.peek('notifications')?.sto
  * This is called by the initializer after all SDKs and the Firebase config are loaded.
  * @param {object} firebaseConfig The secure Firebase configuration object.
  */
-export function startApp(firebaseConfig) {
+export async function startApp(firebaseConfig) {
   // --- Step 1: Initialize Firebase ---
   initFirebase(firebaseConfig);
   configureSession({ getUid: () => auth?.currentUser?.uid, getLevel: getEffectivePanelLevel });
-  initScrollEdges();
+  let scrollEdgesReady = false;
   initUiFeedback();
   console.log('[APP] Main application started.');
 
@@ -86,6 +87,10 @@ export function startApp(firebaseConfig) {
   // backend contract is being deployed). That must never disable sidebar
   // expansion, theme/language menus, navigation animations or authentication.
   initShell();
+  // Let the browser paint and service input between the SDK/shell work
+  // and the remaining bindings. Authentication still gates private UI.
+  if (globalThis.scheduler?.yield) await globalThis.scheduler.yield();
+  if (document.documentElement.dataset.startupFailed === 'true') return;
 
   // Bind independent features without allowing one broken optional module
   // to prevent other workspaces and the central auth listener from starting.
@@ -208,6 +213,7 @@ export function startApp(firebaseConfig) {
             delete panel.dataset.featurePending;
             panel.inert = false;
             panel.removeAttribute('aria-busy');
+            if (panel.classList.contains('active') && !dom.appLoader?.isConnected) animateContent(panel);
           }
         });
     },
@@ -290,6 +296,11 @@ export function startApp(firebaseConfig) {
         // Commit an authorized deep link before constructing the default Home.
         document.dispatchEvent(new Event('vertex:restore-route'));
         updateHome(user, isAdmin, departments);
+        // Avoid full-document geometry scans of the hidden console on boot.
+        if (!scrollEdgesReady) {
+          scrollEdgesReady = true;
+          initScrollEdges();
+        }
         if (deploymentCapabilities.consolePeople) {
           // The access response may legitimately omit authzVersion. Do not read an undeclared profile.
           let revision = access.authzVersion ?? 0;
@@ -634,4 +645,8 @@ function hideBootstrapLoader() {
   // Bootstrap already translated the mounted HTML. Rewalking every hidden
   // form here delays the first authorized screen and can reset live controls.
   loader.remove();
+  const admin = document.getElementById('admin-panel');
+  if (admin) observePanelMotion(admin);
+  const current = document.querySelector('.tab-panel.active');
+  if (current && !current.dataset.featurePending) animateContent(current);
 }
