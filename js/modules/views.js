@@ -22,13 +22,13 @@ export function showWorkspace(tab, keys, action = '') {
   tab.dataset.workspace = next;
   if (changed && !enteringTab && !reducedMotion() && tab.classList.contains('active')) {
     for (const card of cards) {
-      if (!card.hidden && card.getClientRects().length)
+      if (!card.hidden && card.animate)
         card.animate(
           [
-            { opacity: 0.84, transform: 'translateY(3px)' },
+            { opacity: 0.45, transform: 'translateY(3px)' },
             { opacity: 1, transform: 'translateY(0)' },
           ],
-          { duration: 170, easing: 'cubic-bezier(.2,.8,.2,1)' },
+          { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' },
         );
     }
   }

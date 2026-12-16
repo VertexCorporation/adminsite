@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http');
 const root = path.resolve(__dirname, '..');
-const fixture = `<!doctype html><html><head><link rel="stylesheet" href="/css/tokens.css"><link rel="stylesheet" href="/css/ui/overlay.css">
+const fixture = `<!doctype html><html><head><link rel="stylesheet" href="/css/tokens.css"><link rel="stylesheet" href="/css/loading.css"><link rel="stylesheet" href="/css/ui/overlay.css">
 <style>.people-table-wrap,.contributor-table-rows{width:240px;height:100px;overflow:auto}#anchor{position:fixed;bottom:140px;left:40px}</style>
 </head><body><div id="host"></div><button id="anchor">Menu</button></body></html>`;
 const server = http.createServer((req, res) => {
@@ -30,6 +30,32 @@ const server = http.createServer((req, res) => {
       });
       for (const reducedMotion of ['no-preference', 'reduce']) {
         await page.emulateMedia({ reducedMotion });
+        const effects = await page.evaluate(async () => {
+          const host = document.getElementById('host');
+          const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          host.innerHTML = '<section class="tab-panel active" data-feature-pending="1"><article class="panel-card" style="width:160px;height:150px"><template data-screen-part="demo-1"></template></article></section>';
+          const card = host.querySelector('article');
+          const sweep = getComputedStyle(card, '::before').animationName;
+          fluidity.observePanelMotion(host);
+          await frame();
+          card.replaceChildren('Loaded');
+          card.parentElement.removeAttribute('data-feature-pending');
+          card.style.width = '300px';
+          card.style.height = '320px';
+          fluidity.animateContent(card.parentElement);
+          await frame();
+          const clip = getComputedStyle(card).clipPath;
+          const fading = card.parentElement.getAnimations().length;
+          const placeholder = getComputedStyle(card, '::before').content;
+          await Promise.all(host.getAnimations({subtree:true}).map(animation => animation.finished));
+          return { sweep, clip, fading, placeholder, finalClip:getComputedStyle(card).clipPath };
+        });
+        assert.equal(effects.sweep, reducedMotion === 'reduce' ? 'none' : 'workspaceSweep');
+        assert.equal(effects.placeholder, 'none');
+        assert.equal(effects.fading, reducedMotion === 'reduce' ? 0 : 1);
+        if (reducedMotion === 'reduce') assert.equal(effects.clip, 'none');
+        else assert.match(effects.clip, /^inset\(0px [1-9][.\d]*px [1-9][.\d]*px/);
+        assert.equal(effects.finalClip, 'none');
         for (const selector of ['people-table-wrap', 'contributor-table-rows']) {
           for (const identical of [true, false]) {
             const result = await page.evaluate(({ selector, identical }) => {

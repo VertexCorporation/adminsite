@@ -58,8 +58,8 @@ export function crossfade(container, mutate, { duration = 220, preserveHeight = 
     const incoming = rows || container;
     if (!hadContent || !incoming.isConnected || reducedMotion() || incoming.getBoundingClientRect().height === 0)
       return;
-    const animation = incoming.animate([{ opacity: 0.82 }, { opacity: 1 }], {
-      duration: 140,
+    const animation = incoming.animate([{ opacity: 0.64 }, { opacity: 1 }], {
+      duration: 175,
       easing: 'cubic-bezier(.2,.8,.2,1)',
     });
     let finished = false;
@@ -215,7 +215,7 @@ export function animateViewSwitch(from, to, mutate, { duration = 135 } = {}) {
   // panel only, never an inert screenshot hiding the actual destination.
   const animation = to.animate(
     [
-      { opacity: 0.72, transform: 'translateY(7px)' },
+      { opacity: 0.48, transform: 'translateY(7px)' },
       { opacity: 1, transform: 'translateY(0)' },
     ],
     { duration: Math.max(duration, 220), easing: 'cubic-bezier(.2,.8,.2,1)' },
@@ -241,7 +241,7 @@ export function animateViewEntry(view) {
   view.classList.add('ui-tab-entering');
   const animation = view.animate(
     [
-      { opacity: 0.72, transform: 'translateY(7px)' },
+      { opacity: 0.48, transform: 'translateY(7px)' },
       { opacity: 1, transform: 'translateY(0)' },
     ],
     { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' },
@@ -258,10 +258,52 @@ export function animateViewEntry(view) {
 }
 
 export function animateContent(container) {
-  if (!container?.isConnected || reducedMotion()) return;
+  if (!container?.isConnected || !container.animate || reducedMotion()) return;
   // Animate a host rather than cloning controls or rewriting their values.
   container.animate([{ opacity: 0.55 }, { opacity: 1 }], {
     duration: 220,
     easing: 'cubic-bezier(.2,.8,.2,1)',
   });
+}
+
+// Observe final border boxes. A reveal changes only the painted area, so
+// text never reflows mid-animation and an effect cannot trigger another resize.
+export function observePanelMotion(root) {
+  if (!window.ResizeObserver || !root?.animate) return;
+  const sizes = new WeakMap();
+  const running = new WeakMap();
+  const observer = new ResizeObserver((entries) => {
+    const skip = reducedMotion() || document.hidden;
+    for (const { target, borderBoxSize } of entries) {
+      const box = borderBoxSize?.[0];
+      const old = sizes.get(target);
+      if (!box?.inlineSize || !box.blockSize) {
+        sizes.delete(target);
+        running.get(target)?.cancel();
+        continue;
+      }
+      sizes.set(target, box);
+      if (!old || skip) continue;
+      const dx = box.inlineSize - old.inlineSize;
+      const dy = box.blockSize - old.blockSize;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 3) continue;
+      running.get(target)?.cancel();
+      // Reveal growing edges without stretching text. Limit compression
+      // recovery for large collapses such as paginated result lists.
+      const start = {
+        clipPath: 'inset(0 ' + Math.max(0, dx) + 'px ' + Math.max(0, dy) + 'px 0 round var(--radius-md))',
+        scale:
+          Math.min(1.06, Math.max(1, old.inlineSize / box.inlineSize)) +
+          ' ' +
+          Math.min(1.06, Math.max(1, old.blockSize / box.blockSize)),
+        transformOrigin: 'top left',
+      };
+      const motion = target.animate(
+        [start, { clipPath: 'inset(0 0 0 0 round var(--radius-md))', scale: '1 1', transformOrigin: 'top left' }],
+        { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' },
+      );
+      running.set(target, motion);
+    }
+  });
+  for (const card of root.querySelectorAll('.panel-card')) observer.observe(card, { box: 'border-box' });
 }

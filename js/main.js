@@ -1,3 +1,4 @@
+import { animateContent, observePanelMotion } from './ui/transition.js';
 import { configureSession, updateSession, onSessionReset, captureSession, sessionIsCurrent } from './core/session.js';
 import { initApprovedAccountSetup } from './modules/approvedAccountSetup.js';
 import { createWorkspaceLoader } from './utils/workspace-loader.js';
@@ -208,6 +209,7 @@ export function startApp(firebaseConfig) {
             delete panel.dataset.featurePending;
             panel.inert = false;
             panel.removeAttribute('aria-busy');
+            if (panel.classList.contains('active') && !dom.appLoader?.isConnected) animateContent(panel);
           }
         });
     },
@@ -634,4 +636,8 @@ function hideBootstrapLoader() {
   // Bootstrap already translated the mounted HTML. Rewalking every hidden
   // form here delays the first authorized screen and can reset live controls.
   loader.remove();
+  const admin = document.getElementById('admin-panel');
+  if (admin) observePanelMotion(admin);
+  const current = document.querySelector('.tab-panel.active');
+  if (current && !current.dataset.featurePending) animateContent(current);
 }
