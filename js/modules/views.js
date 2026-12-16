@@ -48,6 +48,9 @@ function measureGrids(grids) {
   const active = [...grids].filter((grid) => !grid.closest('.tab-panel:not(.active)'));
   const layouts = active.map((grid) => {
     const visible = [...grid.children].filter((el) => !el.hidden && getComputedStyle(el).display !== 'none').length;
+    // A single visible card always spans the grid. Reading its width here
+    // would force layout just after changing workspace visibility.
+    if (visible < 2) return { grid, visible: String(visible), columns: '1' };
     const width = grid.getBoundingClientRect().width || window.innerWidth;
     const maximum = Math.max(1, Math.floor((width + 16) / 316));
     return { grid, visible: String(visible), columns: String(Math.max(1, Math.min(visible, maximum))) };

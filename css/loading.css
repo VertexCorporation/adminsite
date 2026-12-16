@@ -308,3 +308,10 @@
     background-position: 0 0;
   }
 }
+
+[data-origin-list] {
+  min-height: 126px;
+}
+.origin-loading {
+  padding: var(--space-4);
+}

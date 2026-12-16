@@ -12,7 +12,7 @@ function frames(window) {
 }
 
 test('adaptive grids batch resize events and measure before changing columns', async () => {
-  const h = harness('<main><div class="grid-layout"><article></article></div><div class="grid-layout"><article></article></div></main>', {
+  const h = harness('<main><div class="grid-layout"><article></article><article></article></div><div class="grid-layout"><article></article><article></article></div></main>', {
     'js/modules/roles.js': { getEffectivePanelLevel: () => 'write' },
   });
   try {
@@ -88,5 +88,19 @@ test('growing popovers reposition once per frame and cancel work when closed', a
     surfaces.closePopover();
     assert.equal(observers[0].disconnected, true);
     assert.equal(clock.pending.size, 0);
+  } finally { h.close(); }
+});
+
+test('single panel workspaces need no synchronous width measurement',async () => {
+  const h = harness('<main><div class="grid-layout"><article></article><article hidden></article></div></main>', {
+    'js/modules/roles.js': { getEffectivePanelLevel: () => 'write' },
+  });
+  try {
+    const grid = h.document.querySelector('.grid-layout');
+    grid.getBoundingClientRect = () => { throw Error('unnecessary layout read'); };
+    const views = await h.load('js/modules/views.js');
+    views.updateGridVisibleCounts();
+    assert.equal(grid.dataset.visiblePanels, '1');
+    assert.equal(grid.style.getPropertyValue('--panel-columns'), '1');
   } finally { h.close(); }
 });
