@@ -66,6 +66,12 @@ function loadStyles(screenRoot) {
         resolve();
       };
       link.onerror = () => {
+        if (link.dataset.completeStyles) {
+          const fallback = link.dataset.completeStyles;
+          delete link.dataset.completeStyles;
+          link.href = fallback;
+          return;
+        }
         clearTimeout(timeout);
         reject(new Error('Console stylesheet unavailable'));
       };
@@ -75,7 +81,7 @@ function loadStyles(screenRoot) {
   template.remove();
   return Promise.all(pending);
 }
-function showFailure() {
+function showFailure(stage) {
   if (!loader.isConnected) document.body.append(loader);
   loader.hidden = false;
   if (document.querySelector('[data-startup-retry]')) return;
@@ -95,7 +101,9 @@ function showFailure() {
   retry.className = 'chrome-btn-outline';
   retry.dataset.startupRetry = '';
   retry.onclick = () => location.reload();
-  block.append(title, detail, retry);
+  const code = document.createElement('small');
+  code.textContent = 'CONSOLE/' + stage;
+  block.append(title, detail, code, retry);
   loader.append(block);
   retry.focus();
 }
@@ -197,14 +205,30 @@ function startConsole(blocking = false) {
     link.href = new URL(module, bootstrapURL).href;
     document.head.append(link);
   }
-  startup = Promise.all([loadStyles(screenRoot), import(bootstrapURL.href)])
-    .then(([, bootstrap]) => bootstrap.initializeConsole())
+  let stage = 'BOOTSTRAP';
+  const styles = loadStyles(screenRoot).catch((error) => {
+    stage = 'STYLES';
+    throw error;
+  });
+  startup = Promise.all([styles, import(bootstrapURL.href)])
+    .then(([, bootstrap]) => {
+      stage = 'INITIALIZER';
+      return bootstrap.initializeConsole();
+    })
     .then(() => {
       if (document.documentElement.dataset.startupFailed === 'true') throw new Error('Console startup failed');
       ready = true;
     })
     .catch((error) => {
-      showFailure();
+      const cause =
+        error?.name === 'SyntaxError'
+          ? 'SYNTAX'
+          : error?.name === 'TypeError'
+            ? 'LOAD'
+            : error?.name === 'ReferenceError'
+              ? 'REFERENCE'
+              : 'FAILED';
+      showFailure(stage + '-' + cause);
       throw error;
     });
   return startup;
