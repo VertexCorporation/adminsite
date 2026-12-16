@@ -13,8 +13,15 @@ async function loadCatalog(lang, initial = false) {
   const base = new URL(meta.content, location.href);
   const filename = plan ? lang + '-' + plan : lang;
   const response = await fetch(new URL(filename + '.json', base));
-  if (!response.ok) throw new Error('Console translation download failed');
-  LANG[lang] = await response.json();
+  try {
+    if (!response.ok) throw new Error('Console translation download failed');
+    LANG[lang] = await response.json();
+  } catch (error) {
+    // A returning session may see a stale edge HTML fallback at a new
+    // screen URL. The complete public catalog is part of the same release.
+    if (plan) return loadCatalog(lang);
+    throw error;
+  }
   if (plan) partial.set(lang, plan);
   else partial.delete(lang);
 }
